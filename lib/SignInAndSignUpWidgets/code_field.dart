@@ -1,0 +1,33 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:memo_places_mobile/translations/locale_keys.g.dart';
+
+/// The six-digit code Cognito sends by e-mail.
+class CodeField extends StatelessWidget {
+  static const length = 6;
+
+  final TextEditingController controller;
+
+  const CodeField({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(length),
+      ],
+      decoration: InputDecoration(
+        labelText: LocaleKeys.enter_code.tr(),
+        prefixIcon: const Icon(Icons.pin_outlined),
+      ),
+      validator: (value) => value?.length == length
+          ? null
+          : LocaleKeys.code_incomplete.tr(),
+    );
+  }
+}

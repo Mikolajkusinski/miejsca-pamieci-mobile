@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/Objects/user.dart';
+import 'package:memo_places_mobile/reset_password_page.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
@@ -33,15 +34,19 @@ class _EditProfileState extends State<EditProfile> {
     super.dispose();
   }
 
-  /// Sends the reset email and stays signed in on this device (the session
-  /// is only replaced once the user completes the reset elsewhere).
+  /// Changing the password uses the same e-mail code as a reset. The session
+  /// on this device stays valid.
   Future<void> _resetPassword() async {
     final auth = context.read<AuthService>();
     try {
       await runWithBusyOverlay(
           context, () => auth.resetPassword(widget.user.email));
       if (!mounted) return;
-      showSuccessToast(LocaleKeys.link_sent.tr());
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (context) => ResetPasswordPage(email: widget.user.email)),
+      );
     } on ApiException catch (error) {
       showErrorToast(error.message);
     }
@@ -111,7 +116,7 @@ class _EditProfileState extends State<EditProfile> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28)),
                   ),
-                  child: Text(LocaleKeys.send_link.tr()),
+                  child: Text(LocaleKeys.send_code.tr()),
                 ),
               ],
             ),

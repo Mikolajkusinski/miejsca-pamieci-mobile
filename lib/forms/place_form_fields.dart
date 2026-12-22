@@ -2,9 +2,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:memo_places_mobile/Objects/period.dart';
-import 'package:memo_places_mobile/Objects/sortof.dart';
-import 'package:memo_places_mobile/Objects/type.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/forms/image_picker_grid.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
@@ -13,9 +11,9 @@ import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 
 /// Category lookups a form needs, already sorted by display order.
 class FormCatalogs {
-  final List<Type> types;
-  final List<Sortof> sortofs;
-  final List<Period> periods;
+  final List<Category> types;
+  final List<Category> sortofs;
+  final List<Category> periods;
 
   FormCatalogs({
     required this.types,
@@ -178,6 +176,7 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
 
   Widget _fields(FormCatalogs catalogs) {
     final data = widget.data;
+    final language = Localizations.localeOf(context).languageCode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -200,7 +199,7 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
           onChanged: (value) => data.typeId = value,
           items: [
             for (final type in catalogs.types)
-              DropdownMenuItem(value: type.id, child: Text(type.value.tr())),
+              DropdownMenuItem(value: type.id, child: Text(type.label(language))),
           ],
         ),
         if (widget.showSortof) ...[
@@ -216,7 +215,7 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
             items: [
               for (final sortof in catalogs.sortofs)
                 DropdownMenuItem(
-                    value: sortof.id, child: Text(sortof.value.tr())),
+                    value: sortof.id, child: Text(sortof.label(language))),
             ],
           ),
         ],
@@ -232,7 +231,7 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
           items: [
             for (final period in catalogs.periods)
               DropdownMenuItem(
-                  value: period.id, child: Text(period.value.tr())),
+                  value: period.id, child: Text(period.label(language))),
           ],
         ),
         if (widget.showImagePicker) ...[

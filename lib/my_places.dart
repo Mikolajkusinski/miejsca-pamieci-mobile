@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:memo_places_mobile/MyPlacesAndTrailsWidgets/empty_list_state.dart';
 import 'package:memo_places_mobile/MyPlacesAndTrailsWidgets/memory_card.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/place_details.dart';
 import 'package:memo_places_mobile/place_edit_form.dart';
@@ -22,21 +23,23 @@ class MyPlaces extends StatefulWidget {
 }
 
 class _MyPlacesState extends State<MyPlaces> {
-  late Future<(List<ShortPlace>, Map<int, String>)> _future = _load();
+  late Future<(List<ShortPlace>, Map<int, Category>)> _future = _load();
 
-  Future<(List<ShortPlace>, Map<int, String>)> _load() async {
+  Future<(List<ShortPlace>, Map<int, Category>)> _load() async {
     final userId = await fetchBackendUserId(context);
     if (!mounted) throw const ApiException('disposed');
     final places = await context.read<PlacesRepository>().getByUser(userId);
     if (!mounted) throw const ApiException('disposed');
-    final periods = await context.read<CatalogRepository>().periodValues();
+    final periods = await context.read<CatalogRepository>().periodsById();
     return (places, periods);
   }
 
   Future<void> _refresh() async {
     final next = _load();
-    setState(() => _future = next);
-    await next.catchError((_) => (const <ShortPlace>[], const <int, String>{}));
+    setState(() {
+      _future = next;
+    });
+    await next.catchError((_) => (const <ShortPlace>[], const <int, Category>{}));
   }
 
   Future<void> _deletePlace(ShortPlace place) async {
@@ -109,7 +112,7 @@ class _MyPlacesState extends State<MyPlaces> {
     );
   }
 
-  Widget _list(List<ShortPlace> places, Map<int, String> periods) {
+  Widget _list(List<ShortPlace> places, Map<int, Category> periods) {
     if (places.isEmpty) {
       return EmptyListState(
         message: LocaleKeys.no_place_added.tr(),
@@ -127,7 +130,7 @@ class _MyPlacesState extends State<MyPlaces> {
         final place = places[index];
         return Slidable(
           key: ValueKey(place.id),
-          endActionPane: place.verified
+          endActionPane: place.moderation.isVerified
               ? null
               : ActionPane(
                   motion: const ScrollMotion(),
@@ -151,8 +154,9 @@ class _MyPlacesState extends State<MyPlaces> {
                 ),
           child: MemoryCard(
             title: place.placeName,
-            periodLabel: periods[place.period],
-            verified: place.verified,
+            periodLabel: periods[place.period]
+                ?.label(Localizations.localeOf(context).languageCode),
+            moderation: place.moderation,
             imagesFuture:
                 context.read<PlacesRepository>().fetchImageUrls(place.id),
             onTap: () => _openDetails(place),
@@ -168,7 +172,7 @@ class _MyPlacesState extends State<MyPlaces> {
       appBar: AppBar(title: Text(LocaleKeys.your_places.tr())),
       body: SafeArea(
         bottom: false,
-        child: FutureBuilder<(List<ShortPlace>, Map<int, String>)>(
+        child: FutureBuilder<(List<ShortPlace>, Map<int, Category>)>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.hasError) {

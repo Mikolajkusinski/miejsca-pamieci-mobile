@@ -5,11 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
+import 'package:path/path.dart' as p;
 
 /// 3-slot grid of 96 px thumbnails with an add tile and per-image remove.
 class ImagePickerGrid extends StatelessWidget {
   static const maxImages = 3;
-  static const maxImageBytes = 10 * 1024 * 1024;
+
+  /// Backend limits: larger files and other formats are refused there.
+  static const maxImageBytes = 5 * 1024 * 1024;
+  static const _formats = {'.jpg', '.jpeg', '.png', '.webp', '.gif'};
 
   final List<File> images;
   final VoidCallback onChanged;
@@ -18,19 +22,30 @@ class ImagePickerGrid extends StatelessWidget {
       {super.key, required this.images, required this.onChanged});
 
   Future<void> _pick() async {
+    final free = maxImages - images.length;
     final picked = await ImagePicker().pickMultiImage(
-        limit: maxImages - images.length, imageQuality: 50);
-    var rejected = false;
+        // The plugin refuses a limit below two; the loop enforces the rest.
+        limit: free < 2 ? null : free,
+        // Resizing also turns iPhone HEIC photos into JPEG.
+        maxWidth: 2560,
+        maxHeight: 2560,
+        imageQuality: 85);
+    var tooLarge = false, wrongFormat = false;
     for (final image in picked) {
       if (images.length >= maxImages) break;
       final file = File(image.path);
+      if (!_formats.contains(p.extension(image.path).toLowerCase())) {
+        wrongFormat = true;
+        continue;
+      }
       if (await file.length() > maxImageBytes) {
-        rejected = true;
+        tooLarge = true;
         continue;
       }
       images.add(file);
     }
-    if (rejected) showErrorToast(LocaleKeys.image_too_large.tr());
+    if (tooLarge) showErrorToast(LocaleKeys.image_too_large.tr());
+    if (wrongFormat) showErrorToast(LocaleKeys.image_wrong_format.tr());
     if (picked.isNotEmpty) onChanged();
   }
 

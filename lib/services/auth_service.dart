@@ -27,9 +27,13 @@ abstract class AuthService {
       required String newPassword,
       required String code});
 
-  /// Fresh access token (Amplify refreshes automatically), or null when
-  /// signed out / unconfigured.
-  Future<String?> currentAccessToken();
+  /// Sends the sign-up code again.
+  Future<void> resendSignUpCode(String email);
+
+  /// Fresh ID token (Amplify refreshes automatically), or null when signed
+  /// out / unconfigured. The backend checks the ID token's audience, so the
+  /// access token would be refused.
+  Future<String?> currentIdToken();
 
   Future<void> signOut();
 }
@@ -53,15 +57,18 @@ class CognitoAuthService implements AuthService {
   Future<Session> signIn(String email, String password) async {
     _ensureConfigured();
     try {
-      var result =
+      final result =
           await Amplify.Auth.signIn(username: email, password: password);
       if (!result.isSignedIn &&
           result.nextStep.signInStep == AuthSignInStep.done) {
         throw ApiException(LocaleKeys.bad_credentials.tr());
       }
       if (!result.isSignedIn) {
-        // Confirmation or another challenge is pending.
-        throw ApiException(LocaleKeys.link_to_active_info.tr());
+        if (result.nextStep.signInStep == AuthSignInStep.confirmSignUp) {
+          throw AccountNotConfirmedException(
+              LocaleKeys.account_not_confirmed.tr());
+        }
+        throw ApiException(LocaleKeys.alert_error.tr());
       }
       return await _buildAndPersistSession();
     } on ApiException {
@@ -109,6 +116,16 @@ class CognitoAuthService implements AuthService {
   }
 
   @override
+  Future<void> resendSignUpCode(String email) async {
+    _ensureConfigured();
+    try {
+      await Amplify.Auth.resendSignUpCode(username: email);
+    } on Exception catch (e) {
+      throw mapAuthError(e);
+    }
+  }
+
+  @override
   Future<Session> signInWithGoogle() async {
     _ensureConfigured();
     if (!AppConfig.isFederationConfigured) {
@@ -150,15 +167,20 @@ class CognitoAuthService implements AuthService {
   }
 
   @override
-  Future<String?> currentAccessToken() async {
+  Future<String?> currentIdToken() async {
     if (!isConfigured) return null;
     try {
       final session = await Amplify.Auth.fetchAuthSession();
       if (!session.isSignedIn) return null;
       final tokens =
           (session as CognitoAuthSession).userPoolTokensResult.value;
-      return tokens.accessToken.raw;
-    } on Exception {
+      return tokens.idToken.raw;
+    } on Exception catch (e) {
+      // Without this a failed refresh would send the request unsigned, and
+      // the 401 that follows would sign the user out.
+      if (e.runtimeType.toString().contains('Network')) {
+        throw ApiException(LocaleKeys.no_connection_error.tr());
+      }
       return null;
     }
   }
@@ -172,10 +194,6 @@ class CognitoAuthService implements AuthService {
   }
 
   Future<Session> _buildAndPersistSession() async {
-    final session =
-        await Amplify.Auth.fetchAuthSession() as CognitoAuthSession;
-    final tokens = session.userPoolTokensResult.value;
-
     String email = '';
     String name = '';
     for (final attribute in await Amplify.Auth.fetchUserAttributes()) {
@@ -187,15 +205,12 @@ class CognitoAuthService implements AuthService {
     }
 
     final result = Session(
-      accessToken: tokens.accessToken.raw,
-      refreshToken: tokens.refreshToken,
       // Backend user id comes from /users/me when needed; auth only knows
       // the Cognito identity.
       user: User(
         id: 0,
         username: name.isNotEmpty ? name : email,
         email: email,
-        token: tokens.accessToken.raw,
       ),
     );
     await _sessionStore.save(result);
@@ -207,6 +222,12 @@ class CognitoAuthService implements AuthService {
       throw ApiException(LocaleKeys.alert_error.tr());
     }
   }
+}
+
+/// The account exists but its e-mail code was never entered; the UI answers
+/// with the code screen.
+class AccountNotConfirmedException extends ApiException {
+  const AccountNotConfirmedException(super.message);
 }
 
 /// Maps Amplify exceptions to localized [ApiException]s. Matching is by type
@@ -222,7 +243,18 @@ ApiException mapAuthError(Exception error) {
     return ApiException(LocaleKeys.account_exist.tr());
   }
   if (typeName.contains('UserNotConfirmed')) {
-    return ApiException(LocaleKeys.link_to_active_info.tr());
+    return AccountNotConfirmedException(LocaleKeys.account_not_confirmed.tr());
+  }
+  if (typeName.contains('CodeMismatch')) {
+    return ApiException(LocaleKeys.code_invalid.tr());
+  }
+  if (typeName.contains('ExpiredCode')) {
+    return ApiException(LocaleKeys.code_expired.tr());
+  }
+  if (typeName.contains('LimitExceeded') ||
+      typeName.contains('TooManyRequests') ||
+      typeName.contains('TooManyFailedAttempts')) {
+    return ApiException(LocaleKeys.too_many_attempts.tr());
   }
   if (typeName.contains('Network')) {
     return ApiException(LocaleKeys.no_connection_error.tr());

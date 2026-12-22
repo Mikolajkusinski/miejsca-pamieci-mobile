@@ -103,7 +103,9 @@ class _TrailEditFormState extends State<TrailEditForm> {
                     ),
                     TextButton(
                       onPressed: () =>
-                          setState(() => _trailFuture = _load()),
+                          setState(() {
+                            _trailFuture = _load();
+                          }),
                       child: Text(LocaleKeys.refresh.tr()),
                     ),
                   ],

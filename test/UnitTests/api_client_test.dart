@@ -15,7 +15,7 @@ class StubAuthService implements AuthService {
   StubAuthService(this.token);
 
   @override
-  Future<String?> currentAccessToken() async => token;
+  Future<String?> currentIdToken() async => token;
 
   @override
   bool get isConfigured => true;
@@ -69,7 +69,7 @@ void main() {
 
       await client.get('/api/v1/places');
 
-      expect(seen.toString(), 'http://10.0.2.2:5158/api/v1/places');
+      expect(seen.toString(), 'http://localhost:5158/api/v1/places');
     });
 
     test('throws ApiException with problem-details message on 400', () async {

@@ -9,13 +9,15 @@ import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
+import 'package:memo_places_mobile/services/offline_queue.dart';
 import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => 't';
+  Future<String?> currentIdToken() async => 't';
 
   @override
   bool get isConfigured => true;
@@ -25,12 +27,14 @@ class StubAuthService implements AuthService {
       throw UnimplementedError('${invocation.memberName}');
 }
 
-/// Repository whose create() fails for a configurable place name.
+/// Fails for chosen place names or photos, with a chosen status code.
 class StubPlacesRepository extends PlacesRepository {
-  final Set<String> failFor;
+  final Map<String, int?> createErrors = {};
+  final Map<String, int?> uploadErrors = {};
   final List<String> created = [];
+  final List<String> uploaded = [];
 
-  StubPlacesRepository({this.failFor = const {}})
+  StubPlacesRepository()
       : super(
           ApiClient(StubAuthService(),
               inner: MockClient((_) async => http.Response('{}', 500))),
@@ -40,73 +44,152 @@ class StubPlacesRepository extends PlacesRepository {
 
   @override
   Future<int> create(PlaceDraft draft) async {
-    if (failFor.contains(draft.placeName)) {
-      throw const ApiException('boom', 500);
+    if (createErrors.containsKey(draft.placeName)) {
+      throw ApiException('refused', createErrors[draft.placeName]);
     }
     created.add(draft.placeName);
     return created.length;
   }
 
   @override
-  Future<int> uploadImages(int placeId, List<File> images) async =>
-      images.length;
+  Future<int> uploadImages(int placeId, List<File> images) async {
+    for (final image in images) {
+      final name = p.basename(image.path);
+      if (uploadErrors.containsKey(name)) {
+        throw ApiException('photo refused', uploadErrors[name]);
+      }
+      uploaded.add(name);
+    }
+    return images.length;
+  }
 }
 
-OfflinePlace offlinePlace(String name) => OfflinePlace(
+const me = 'me@example.com';
+
+OfflinePlace offlinePlace(String name,
+        {String owner = me, List<String> images = const []}) =>
+    OfflinePlace(
+      localId: name,
+      owner: owner,
       placeName: name,
       description: 'd',
       lat: 52.0,
       lng: 16.0,
-      user: 1,
       sortof: 1,
       type: 1,
       period: 1,
+      images: images,
     );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('keeps only the failed place in local storage for retry', () async {
-    SharedPreferences.setMockInitialValues({
-      OfflineSyncService.placesPrefsKey: jsonEncode([
-        offlinePlace('works').toJson(),
-        offlinePlace('breaks').toJson(),
-      ]),
-    });
-    final repo = StubPlacesRepository(failFor: {'breaks'});
+  late Directory directory;
+  late OfflineQueue queue;
+  late StubPlacesRepository repo;
+  late OfflineSyncService sync;
 
-    final report = await OfflineSyncService(repo).syncPlaces();
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    directory = await Directory.systemTemp.createTemp('offline_sync_test');
+    queue = OfflineQueue(directory: () async => directory);
+    repo = StubPlacesRepository();
+    sync = OfflineSyncService(repo, queue);
+  });
+
+  tearDown(() => directory.delete(recursive: true));
+
+  Future<File> photo(String name) =>
+      File(p.join(directory.path, name)).writeAsString('photo');
+
+  test('sent places leave the queue, unsent ones wait', () async {
+    await queue.add(offlinePlace('works'));
+    await queue.add(offlinePlace('server down'));
+    repo.createErrors['server down'] = 500;
+
+    final report = await sync.syncPlaces(me);
 
     expect(report.succeeded, 1);
-    expect(report.failed, 1);
-    expect(repo.created, ['works']);
-
-    final prefs = await SharedPreferences.getInstance();
-    final stored =
-        jsonDecode(prefs.getString(OfflineSyncService.placesPrefsKey)!) as List;
-    expect(stored, hasLength(1));
-    expect((stored.single as Map)['place_name'], 'breaks');
+    expect(report.waiting, 1);
+    expect((await queue.load()).single.placeName, 'server down');
+    expect((await queue.load()).single.error, isNull);
   });
 
-  test('clears storage entirely when everything uploads', () async {
+  test('a failed photo is sent later without creating the place again',
+      () async {
+    final first = await photo('1.jpg');
+    final second = await photo('2.jpg');
+    await queue.add(offlinePlace('fort', images: ['1.jpg', '2.jpg']));
+    repo.uploadErrors['2.jpg'] = null; // no connection
+
+    expect((await sync.syncPlaces(me)).waiting, 1);
+    expect((await queue.load()).single.images, ['2.jpg']);
+    expect(first.existsSync(), isFalse);
+    expect(second.existsSync(), isTrue);
+
+    repo.uploadErrors.clear();
+    expect((await sync.syncPlaces(me)).succeeded, 1);
+    expect(repo.created, ['fort']);
+    expect(repo.uploaded, ['1.jpg', '2.jpg']);
+    expect(await queue.load(), isEmpty);
+    expect(second.existsSync(), isFalse);
+  });
+
+  test('a refused place keeps the reason and is retried only on request',
+      () async {
+    await queue.add(offlinePlace('bad'));
+    repo.createErrors['bad'] = 400;
+
+    expect((await sync.syncPlaces(me)).rejected, 1);
+    expect((await queue.load()).single.error, 'refused');
+    expect((await sync.syncPlaces(me)).total, 0);
+
+    repo.createErrors.clear();
+    expect((await sync.syncPlaces(me, retryRejected: true)).succeeded, 1);
+  });
+
+  test('an expired session does not mark places as refused', () async {
+    await queue.add(offlinePlace('fort'));
+    repo.createErrors['fort'] = 401;
+
+    expect((await sync.syncPlaces(me)).waiting, 1);
+    expect((await queue.load()).single.error, isNull);
+  });
+
+  test("another account's places are left alone", () async {
+    await queue.add(offlinePlace('theirs', owner: 'other@example.com'));
+
+    expect((await sync.syncPlaces(me)).total, 0);
+    expect(repo.created, isEmpty);
+    expect(await queue.load(), hasLength(1));
+  });
+
+  test('two calls at once send each place once', () async {
+    await queue.add(offlinePlace('fort'));
+    await Future.wait([sync.syncPlaces(me), sync.syncPlaces(me)]);
+    expect(repo.created, ['fort']);
+  });
+
+  test('entries saved by earlier versions are still sent', () async {
+    await photo('old.jpg');
     SharedPreferences.setMockInitialValues({
-      OfflineSyncService.placesPrefsKey:
-          jsonEncode([offlinePlace('a').toJson(), offlinePlace('b').toJson()]),
+      OfflineQueue.prefsKey: jsonEncode([
+        {
+          'place_name': 'old',
+          'description': 'd',
+          'lng': 16.0,
+          'lat': 52.0,
+          'user': 0,
+          'sortof': 1,
+          'type': 1,
+          'period': 1,
+          'imagesPaths': ['/var/old-container/Documents/old.jpg'],
+        }
+      ]),
     });
-    final repo = StubPlacesRepository();
 
-    final report = await OfflineSyncService(repo).syncPlaces();
-
-    expect(report.succeeded, 2);
-    expect(report.failed, 0);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(OfflineSyncService.placesPrefsKey), isNull);
-  });
-
-  test('no-op when the queue is empty', () async {
-    SharedPreferences.setMockInitialValues({});
-    final report =
-        await OfflineSyncService(StubPlacesRepository()).syncPlaces();
-    expect(report.total, 0);
+    expect((await sync.syncPlaces(me)).succeeded, 1);
+    expect(repo.uploaded, ['old.jpg']);
+    expect(await queue.load(), isEmpty);
   });
 }

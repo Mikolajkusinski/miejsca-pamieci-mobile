@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 
-/// The sign-up password policy, split into individually checkable rules.
-/// All five together are equivalent to the legacy validation regex
-/// `^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*\W)(?!.* ).{8,}$`.
+/// The Cognito pool's password policy (`PasswordPolicy` in the web
+/// repository's `MemoryPlacesStack.cs`), split into checkable rules. Spaces
+/// are refused as well, because Cognito rejects them at either end.
 class PasswordRules {
   final String password;
 
@@ -15,9 +15,8 @@ class PasswordRules {
   bool get upper => password.contains(RegExp(r'[A-Z]'));
   bool get lower => password.contains(RegExp(r'[a-z]'));
   bool get digit => password.contains(RegExp(r'[0-9]'));
-  bool get symbol => password.contains(RegExp(r'\W'));
 
-  bool get allMet => length && upper && lower && digit && symbol;
+  bool get allMet => length && upper && lower && digit;
 }
 
 /// Live checklist under the password field so users see *which* rule fails.
@@ -34,7 +33,6 @@ class PasswordRulesChecklist extends StatelessWidget {
       (rules.upper, LocaleKeys.pass_rule_upper.tr()),
       (rules.lower, LocaleKeys.pass_rule_lower.tr()),
       (rules.digit, LocaleKeys.pass_rule_digit.tr()),
-      (rules.symbol, LocaleKeys.pass_rule_symbol.tr()),
     ];
     final scheme = Theme.of(context).colorScheme;
     final textStyle = Theme.of(context).textTheme.bodySmall!;

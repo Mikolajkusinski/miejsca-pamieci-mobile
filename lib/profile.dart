@@ -6,6 +6,7 @@ import 'package:memo_places_mobile/edit_profile.dart';
 import 'package:memo_places_mobile/internet_checker.dart';
 import 'package:memo_places_mobile/my_places.dart';
 import 'package:memo_places_mobile/my_trails.dart';
+import 'package:memo_places_mobile/pending_uploads_page.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/data_service.dart';
 import 'package:memo_places_mobile/theme/theme_provider.dart';
@@ -226,6 +227,16 @@ class _ProfileState extends State<Profile> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (context) => const MyTrails()),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.cloud_upload_outlined),
+                title: Text(LocaleKeys.pending_uploads.tr()),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) =>
+                          PendingUploadsPage(owner: user.email)),
                 ),
               ),
               ListTile(

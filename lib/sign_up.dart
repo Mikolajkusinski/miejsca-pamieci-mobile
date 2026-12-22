@@ -2,10 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/SignInAndSignUpWidgets/auth_header.dart';
 import 'package:memo_places_mobile/SignInAndSignUpWidgets/google_auth_button.dart';
-import 'package:memo_places_mobile/SignInAndSignUpWidgets/hide_password.dart';
-import 'package:memo_places_mobile/SignInAndSignUpWidgets/password_rules_checklist.dart';
+import 'package:memo_places_mobile/SignInAndSignUpWidgets/new_password_fields.dart';
 import 'package:memo_places_mobile/SignInAndSignUpWidgets/sign_in_sign_up_switch_button.dart';
-import 'package:memo_places_mobile/info_after_sign_up_page.dart';
+import 'package:memo_places_mobile/confirm_sign_up_page.dart';
+import 'package:memo_places_mobile/config/app_config.dart';
 import 'package:memo_places_mobile/internet_checker.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
@@ -28,10 +28,6 @@ class _SignUpState extends State<SignUp> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController =
-      TextEditingController();
-  bool _isPasswordHidden = true;
-  String _password = '';
 
   static final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -40,7 +36,6 @@ class _SignUpState extends State<SignUp> {
     _emailController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -59,9 +54,11 @@ class _SignUpState extends State<SignUp> {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const InfoAfterSignUpPage()),
+        MaterialPageRoute(
+          builder: (context) =>
+              ConfirmSignUpPage(email: email, password: password),
+        ),
       );
-      showSuccessToast(LocaleKeys.account_created_succes.tr());
     } on ApiException catch (error) {
       showErrorToast(error.message);
     }
@@ -109,8 +106,8 @@ class _SignUpState extends State<SignUp> {
                         ),
                         validator: (value) =>
                             (value == null || value.trim().isEmpty)
-                                ? LocaleKeys.field_required.tr()
-                                : null,
+                            ? LocaleKeys.field_required.tr()
+                            : null,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -133,85 +130,42 @@ class _SignUpState extends State<SignUp> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: _isPasswordHidden,
-                        autofillHints: const [AutofillHints.newPassword],
-                        onChanged: (value) =>
-                            setState(() => _password = value),
-                        decoration: InputDecoration(
-                          labelText: LocaleKeys.enter_pass.tr(),
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: HidePassword(
-                            isPasswordHidden: _isPasswordHidden,
-                            onHiddenChange: () => setState(
-                                () => _isPasswordHidden = !_isPasswordHidden),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return LocaleKeys.field_required.tr();
-                          }
-                          // The checklist below spells out which rule fails.
-                          if (!PasswordRules(value).allMet) return '';
-                          return null;
-                        },
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                        child: PasswordRulesChecklist(password: _password),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _confirmPasswordController,
-                        obscureText: _isPasswordHidden,
-                        autofillHints: const [AutofillHints.newPassword],
-                        decoration: InputDecoration(
-                          labelText: LocaleKeys.confirm_pass.tr(),
-                          prefixIcon: const Icon(Icons.lock_outline),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return LocaleKeys.field_required.tr();
-                          }
-                          if (value != _passwordController.text) {
-                            return LocaleKeys.same_password.tr();
-                          }
-                          return null;
-                        },
-                      ),
+                      NewPasswordFields(controller: _passwordController),
                       const SizedBox(height: 24),
                       FilledButton(
                         onPressed: _signUp,
                         child: Text(LocaleKeys.sign_up.tr()),
                       ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          const Expanded(child: Divider()),
-                          Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              LocaleKeys.or.tr(),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium!
-                                  .copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant),
+                      if (AppConfig.isFederationConfigured) ...[
+                        const SizedBox(height: 24),
+                        Row(
+                          children: [
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Text(
+                                LocaleKeys.or.tr(),
+                                style: Theme.of(context).textTheme.bodyMedium!
+                                    .copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
                             ),
-                          ),
-                          const Expanded(child: Divider()),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      GoogleAuthButton(onPressed: _signUpWithGoogle),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        GoogleAuthButton(onPressed: _signUpWithGoogle),
+                      ],
                       const SizedBox(height: 32),
                       SignInSignUpSwitchButton(
-                          isAccountCreated: false,
-                          loginRegisterSwitch: widget.togglePages),
+                        isAccountCreated: false,
+                        loginRegisterSwitch: widget.togglePages,
+                      ),
                       const SizedBox(height: 16),
                     ],
                   ),

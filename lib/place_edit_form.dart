@@ -109,7 +109,9 @@ class _PlaceEditFormState extends State<PlaceEditForm> {
                     ),
                     TextButton(
                       onPressed: () =>
-                          setState(() => _placeFuture = _load()),
+                          setState(() {
+                            _placeFuture = _load();
+                          }),
                       child: Text(LocaleKeys.refresh.tr()),
                     ),
                   ],

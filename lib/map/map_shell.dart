@@ -6,11 +6,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:memo_places_mobile/Objects/period.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
-import 'package:memo_places_mobile/Objects/sortof.dart';
-import 'package:memo_places_mobile/Objects/type.dart';
 import 'package:memo_places_mobile/map/map_fab_column.dart';
 import 'package:memo_places_mobile/map/map_selection.dart';
 import 'package:memo_places_mobile/map/map_top_bar.dart';
@@ -25,10 +23,10 @@ import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
 import 'package:memo_places_mobile/services/trails_repository.dart';
+import 'package:memo_places_mobile/shared/sync_toast.dart';
 import 'package:memo_places_mobile/sign_in_or_sign_up_page.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
 import 'package:memo_places_mobile/theme/theme_provider.dart';
-import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/trail_record_page.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
@@ -107,7 +105,9 @@ class _MapShellState extends State<MapShell> {
       final nowOffline = !results.any(onlineKinds.contains);
       if (nowOffline == _offline) return;
       setState(() => _offline = nowOffline);
-      if (!nowOffline && (_loadFailed || _places.isEmpty)) _loadMapData();
+      if (nowOffline) return;
+      _syncOfflinePlaces();
+      if (_loadFailed || _places.isEmpty) _loadMapData();
     });
   }
 
@@ -150,21 +150,13 @@ class _MapShellState extends State<MapShell> {
   }
 
   Future<void> _syncOfflinePlaces() async {
-    final service = OfflineSyncService(context.read<PlacesRepository>());
-    final report = await service.syncPlaces();
-    if (report.total == 0) return;
-    if (report.failed == 0) {
-      showSuccessToast(LocaleKeys.stored_places_upload_succes.tr());
-    } else {
-      showErrorToast(
-        LocaleKeys.sync_result.tr(
-          namedArgs: {
-            'ok': report.succeeded.toString(),
-            'failed': report.failed.toString(),
-          },
-        ),
-      );
-    }
+    final session = _session;
+    if (session == null) return;
+    final report = await context
+        .read<OfflineSyncService>()
+        .syncPlaces(session.user.email);
+    showSyncToast(report);
+    if (mounted && report.succeeded > 0) _loadMapData();
   }
 
   /// Caches types/sortofs/periods for offline forms; failures are non-fatal
@@ -173,15 +165,15 @@ class _MapShellState extends State<MapShell> {
     final prefs = await SharedPreferences.getInstance();
     try {
       if (!mounted) return;
-      final List<Type> types = await fetchTypes(context);
+      final List<Category> types = await fetchTypes(context);
       await prefs.setString(
           'types', jsonEncode([for (final t in types) t.toJson()]));
       if (!mounted) return;
-      final List<Period> periods = await fetchPeriods(context);
+      final List<Category> periods = await fetchPeriods(context);
       await prefs.setString(
           'periods', jsonEncode([for (final p in periods) p.toJson()]));
       if (!mounted) return;
-      final List<Sortof> sortofs = await fetchSortof(context);
+      final List<Category> sortofs = await fetchSortof(context);
       await prefs.setString(
           'sortofs', jsonEncode([for (final s in sortofs) s.toJson()]));
     } on ApiException {

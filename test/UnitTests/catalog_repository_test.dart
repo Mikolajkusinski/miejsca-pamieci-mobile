@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => null;
+  Future<String?> currentIdToken() async => null;
 
   @override
   bool get isConfigured => false;
@@ -48,18 +49,20 @@ void main() {
     expect(first.map((t) => t.order).toList(), [1, 2]);
   });
 
-  test('typeValues exposes the id → localization key lookup', () async {
-    final api = ApiClient(
-      StubAuthService(),
-      inner: MockClient((request) async => http.Response(
-          request.url.path == '/api/v1/types'
-              ? jsonEncode([
-                  {'id': 7, 'name': 'fort', 'value': 'type_fort', 'order': 1},
-                ])
-              : '[]',
-          200)),
-    );
+  test('labels use the app language and fall back to Polish', () {
+    final category = Category.fromJson(const {
+      'id': 7,
+      'name': 'Schron',
+      'nameEn': 'Bunker',
+      'nameDe': null,
+      'nameRu': '',
+      'order': 1,
+    });
 
-    expect(await CatalogRepository(api).typeValues(), {7: 'type_fort'});
+    expect(category.label('en'), 'Bunker');
+    expect(category.label('pl'), 'Schron');
+    expect(category.label('de'), 'Schron');
+    expect(category.label('ru'), 'Schron');
+    expect(Category.fromJson(category.toJson()).label('en'), 'Bunker');
   });
 }

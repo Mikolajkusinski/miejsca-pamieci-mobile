@@ -1,13 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:memo_places_mobile/Objects/offline_place.dart';
-import 'package:memo_places_mobile/Objects/period.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/place.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
-import 'package:memo_places_mobile/Objects/sortof.dart';
 import 'package:memo_places_mobile/Objects/trail.dart';
-import 'package:memo_places_mobile/Objects/type.dart';
 import 'package:memo_places_mobile/Objects/user.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
@@ -21,13 +18,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 // delegate to the repositories (which throw localized ApiException). Delete
 // this file once every caller reads the repositories directly (Phases 2/4).
 
-Future<List<Type>> fetchTypes(BuildContext context) =>
+Future<List<Category>> fetchTypes(BuildContext context) =>
     context.read<CatalogRepository>().getTypes();
 
-Future<List<Period>> fetchPeriods(BuildContext context) =>
+Future<List<Category>> fetchPeriods(BuildContext context) =>
     context.read<CatalogRepository>().getPeriods();
 
-Future<List<Sortof>> fetchSortof(BuildContext context) =>
+Future<List<Category>> fetchSortof(BuildContext context) =>
     context.read<CatalogRepository>().getSortofs();
 
 /// The backend's numeric id for the signed-in user (Cognito sessions carry
@@ -56,53 +53,40 @@ Future<Place> fetchPlace(BuildContext context, String placeId) =>
 Future<List<ShortPlace>> fetchUserPlaces(BuildContext context, String userId) =>
     context.read<PlacesRepository>().getByUser(int.parse(userId));
 
-Future<List<Type>> loadTypesFromDevice() async {
+Future<List<Category>> loadTypesFromDevice() async {
   SharedPreferences prefs = await SharedPreferences.getInstance();
   String? typesJson = prefs.getString('types');
-  List<Type> deviceTypes = [];
+  List<Category> deviceTypes = [];
   if (typesJson != null) {
     List<dynamic> jsonList = jsonDecode(typesJson);
-    deviceTypes = jsonList.map((json) => Type.fromJson(json)).toList();
+    deviceTypes = jsonList.map((json) => Category.fromJson(json)).toList();
   }
   return deviceTypes;
 }
 
-Future<List<Period>> loadPeriodsFromDevice() async {
+Future<List<Category>> loadPeriodsFromDevice() async {
   SharedPreferences prefs = await SharedPreferences.getInstance();
   String? periodsJson = prefs.getString('periods');
-  List<Period> devicePeriods = [];
+  List<Category> devicePeriods = [];
   if (periodsJson != null) {
     List<dynamic> jsonList = jsonDecode(periodsJson);
-    devicePeriods = jsonList.map((json) => Period.fromJson(json)).toList();
+    devicePeriods = jsonList.map((json) => Category.fromJson(json)).toList();
   }
   return devicePeriods;
 }
 
-Future<List<Sortof>> loadSortofsFromDevice() async {
+Future<List<Category>> loadSortofsFromDevice() async {
   SharedPreferences prefs = await SharedPreferences.getInstance();
   String? sortofsJson = prefs.getString('sortofs');
-  List<Sortof> deviceSortofs = [];
+  List<Category> deviceSortofs = [];
   if (sortofsJson != null) {
     List<dynamic> jsonList = jsonDecode(sortofsJson);
-    deviceSortofs = jsonList.map((json) => Sortof.fromJson(json)).toList();
+    deviceSortofs = jsonList.map((json) => Category.fromJson(json)).toList();
   }
   return deviceSortofs;
 }
 
-Future<List<OfflinePlace>> loadOfflinePlacesFromDevice() async {
-  SharedPreferences prefs = await SharedPreferences.getInstance();
-  String? offlinePlacesJson = prefs.getString('places');
-  List<OfflinePlace> deviceOfflinePlaces = [];
-  if (offlinePlacesJson != null) {
-    List<dynamic> jsonList = jsonDecode(offlinePlacesJson);
-    deviceOfflinePlaces =
-        jsonList.map((json) => OfflinePlace.fromJson(json)).toList();
-  }
-  return deviceOfflinePlaces;
-}
-
-/// Reads the signed-in user via [SessionStore] (secure storage). The legacy
-/// plaintext prefs entry is migrated and removed on first read.
+/// Reads the signed-in user via [SessionStore] (secure storage).
 Future<User?> loadUserData() async {
   final session = await const SessionStore().load();
   return session?.user;

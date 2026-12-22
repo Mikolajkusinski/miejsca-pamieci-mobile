@@ -17,23 +17,24 @@ void main() {
     testWidgets('Displays "No places added" when there are no places',
         (WidgetTester tester) async {
       await tester.pumpWidget(const MaterialApp(
-        home: OfflinePlacesList(),
+        home: OfflinePlacesList(owner: 'a@example.com'),
       ));
 
       await tester.pumpAndSettle();
 
-      expect(find.text(LocaleKeys.no_place_added.tr()), findsOneWidget);
+      expect(find.text(LocaleKeys.no_pending_uploads.tr()), findsOneWidget);
     });
 
     testWidgets('Displays a list of places when data is available',
         (WidgetTester tester) async {
       List<OfflinePlace> mockPlaces = [
-        OfflinePlace(
+        const OfflinePlace(
+          localId: '1',
+          owner: 'a@example.com',
           placeName: "Test Place",
           description: "Test",
           lat: 0.0,
           lng: 0.0,
-          user: 1,
           sortof: 1,
           type: 1,
           period: 1,
@@ -45,7 +46,7 @@ void main() {
           'places', jsonEncode(mockPlaces.map((p) => p.toJson()).toList()));
 
       await tester.pumpWidget(const MaterialApp(
-        home: OfflinePlacesList(),
+        home: OfflinePlacesList(owner: 'a@example.com'),
       ));
 
       await tester.pumpAndSettle();
@@ -57,12 +58,13 @@ void main() {
     testWidgets('Delete action shows dialog and removes an item',
         (WidgetTester tester) async {
       List<OfflinePlace> mockPlaces = [
-        OfflinePlace(
+        const OfflinePlace(
+          localId: '1',
+          owner: 'a@example.com',
           placeName: "Test Place",
           description: "Test",
           lat: 0.0,
           lng: 0.0,
-          user: 1,
           sortof: 1,
           type: 1,
           period: 1,
@@ -74,7 +76,7 @@ void main() {
           'places', jsonEncode(mockPlaces.map((p) => p.toJson()).toList()));
 
       await tester.pumpWidget(const MaterialApp(
-        home: OfflinePlacesList(),
+        home: OfflinePlacesList(owner: 'a@example.com'),
       ));
 
       await tester.pumpAndSettle();
@@ -89,6 +91,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Test Place"), findsNothing);
+    });
+
+    testWidgets("Hides another account's places and shows a refusal reason",
+        (tester) async {
+      OfflinePlace place(String id, String owner, String? error) =>
+          OfflinePlace(
+            localId: id,
+            owner: owner,
+            placeName: 'Place $id',
+            description: 'd',
+            lat: 0,
+            lng: 0,
+            sortof: 1,
+            type: 1,
+            period: 1,
+            error: error,
+          );
+      SharedPreferences.setMockInitialValues({
+        'places': jsonEncode([
+          place('1', 'a@example.com', 'Name is too long').toJson(),
+          place('2', 'b@example.com', null).toJson(),
+        ]),
+      });
+
+      await tester.pumpWidget(const MaterialApp(
+          home: OfflinePlacesList(owner: 'a@example.com')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Place 1'), findsOneWidget);
+      expect(find.text('Name is too long'), findsOneWidget);
+      expect(find.text('Place 2'), findsNothing);
     });
   });
 }

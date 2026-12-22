@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/place.dart';
 import 'package:memo_places_mobile/place_details.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
@@ -14,7 +15,7 @@ import 'package:provider/provider.dart';
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => null;
+  Future<String?> currentIdToken() async => null;
 
   @override
   bool get isConfigured => false;
@@ -49,7 +50,7 @@ class FlakyPlacesRepository extends PlacesRepository {
       lng: 16.9,
       lat: 52.4,
       user: 1,
-      verified: true,
+      moderation: const Moderation(ModerationStatus.verified),
       sortof: 1,
       type: 1,
       period: 1,

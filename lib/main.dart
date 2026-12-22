@@ -9,6 +9,7 @@ import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
 import 'package:memo_places_mobile/services/contact_repository.dart';
 import 'package:memo_places_mobile/services/log.dart';
+import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
 import 'package:memo_places_mobile/services/trails_repository.dart';
@@ -87,6 +88,10 @@ Future<void> _run() async {
               context.read<ApiClient>(),
               context.read<CatalogRepository>(),
             ),
+          ),
+          Provider<OfflineSyncService>(
+            create: (context) =>
+                OfflineSyncService(context.read<PlacesRepository>()),
           ),
           Provider<ContactRepository>(
             create: (context) => ContactRepository(context.read<ApiClient>()),

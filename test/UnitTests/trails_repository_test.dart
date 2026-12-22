@@ -12,7 +12,7 @@ import 'package:memo_places_mobile/services/trails_repository.dart';
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => 'token';
+  Future<String?> currentIdToken() async => 'token';
 
   @override
   bool get isConfigured => true;
@@ -51,9 +51,9 @@ void main() {
       expect(trail.trailName, 'Trail of the Uprising');
       expect(trail.coordinates, hasLength(3));
       expect(trail.coordinates.first, const LatLng(52.4, 16.9));
-      expect(trail.typeValue, 'trail');
-      expect(trail.periodValue, 'worldwar2');
-      expect(trail.verified, isFalse);
+      expect(trail.typeCategory?.name, 'Trail');
+      expect(trail.periodCategory?.name, 'WWII');
+      expect(trail.moderation.isVerified, isFalse);
       expect(trail.images, isEmpty);
     });
 

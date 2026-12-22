@@ -1,47 +1,37 @@
-import 'package:memo_places_mobile/Objects/period.dart';
-import 'package:memo_places_mobile/Objects/sortof.dart';
-import 'package:memo_places_mobile/Objects/type.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 
-/// Types / sortofs / periods from the .NET Categories endpoints, cached in
-/// memory for the app session (they change only via the admin panel).
+/// Types / sortofs / periods from the Categories endpoints, cached in memory
+/// for the app session (they change only via the admin panel).
 class CatalogRepository {
   final ApiClient _api;
 
-  List<Type>? _types;
-  List<Sortof>? _sortofs;
-  List<Period>? _periods;
+  List<Category>? _types;
+  List<Category>? _sortofs;
+  List<Category>? _periods;
 
   CatalogRepository(this._api);
 
-  Future<List<Type>> getTypes() async {
-    return _types ??= ((await _api.get('/api/v1/types')) as List)
-        .map((json) => Type.fromJson(json as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
-  }
+  Future<List<Category>> getTypes() async =>
+      _types ??= await _fetch('/api/v1/types');
 
-  Future<List<Sortof>> getSortofs() async {
-    return _sortofs ??= ((await _api.get('/api/v1/sortofs')) as List)
-        .map((json) => Sortof.fromJson(json as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
-  }
+  Future<List<Category>> getSortofs() async =>
+      _sortofs ??= await _fetch('/api/v1/sortofs');
 
-  Future<List<Period>> getPeriods() async {
-    return _periods ??= ((await _api.get('/api/v1/periods')) as List)
-        .map((json) => Period.fromJson(json as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
-  }
+  Future<List<Category>> getPeriods() async =>
+      _periods ??= await _fetch('/api/v1/periods');
 
-  /// Localization-key lookup tables used to enrich place/trail models.
-  Future<Map<int, String>> typeValues() async =>
-      {for (final t in await getTypes()) t.id: t.value};
+  Future<Map<int, Category>> typesById() async => _byId(await getTypes());
 
-  Future<Map<int, String>> sortofValues() async =>
-      {for (final s in await getSortofs()) s.id: s.value};
+  Future<Map<int, Category>> sortofsById() async => _byId(await getSortofs());
 
-  Future<Map<int, String>> periodValues() async =>
-      {for (final p in await getPeriods()) p.id: p.value};
+  Future<Map<int, Category>> periodsById() async => _byId(await getPeriods());
+
+  Future<List<Category>> _fetch(String path) async => [
+        for (final json in await _api.get(path) as List)
+          Category.fromJson(json as Map<String, dynamic>)
+      ]..sort((a, b) => a.order.compareTo(b.order));
+
+  static Map<int, Category> _byId(List<Category> items) =>
+      {for (final item in items) item.id: item};
 }

@@ -65,7 +65,7 @@ class ApiClient {
     request.fields.addAll(fields);
     request.files.add(await http.MultipartFile.fromPath(fileField, file.path));
 
-    final token = await _auth.currentAccessToken();
+    final token = await _auth.currentIdToken();
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }
@@ -95,7 +95,7 @@ class ApiClient {
     final request = http.Request(method, Uri.parse(AppConfig.apiBaseUrl + path));
     request.headers['Content-Type'] = 'application/json';
 
-    final token = await _auth.currentAccessToken();
+    final token = await _auth.currentIdToken();
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }

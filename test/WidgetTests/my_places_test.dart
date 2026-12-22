@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:memo_places_mobile/MyPlacesAndTrailsWidgets/empty_list_state.dart';
 import 'package:memo_places_mobile/MyPlacesAndTrailsWidgets/memory_card.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/my_places.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
@@ -16,7 +17,7 @@ import 'package:provider/provider.dart';
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => null;
+  Future<String?> currentIdToken() async => null;
 
   @override
   bool get isConfigured => false;
@@ -94,7 +95,7 @@ void main() {
         sortof: 1,
         type: 1,
         period: 1,
-        verified: true,
+        moderation: const Moderation(ModerationStatus.verified),
       ),
     ])));
     await tester.pumpAndSettle();
@@ -102,5 +103,49 @@ void main() {
     expect(find.byType(MemoryCard), findsOneWidget);
     expect(find.text('Fort VII'), findsOneWidget);
     expect(find.byIcon(Icons.verified), findsOneWidget);
+  });
+
+  testWidgets('a rejected place shows the reason', (tester) async {
+    await tester.pumpWidget(_screen(StubPlacesRepository([
+      ShortPlace.fromJson(const {
+        'id': 2,
+        'placeName': 'Kopiec',
+        'lng': 16.9,
+        'lat': 52.4,
+        'typeId': 1,
+        'sortofId': 1,
+        'periodId': 1,
+        'verified': false,
+        'rejectedAt': '2026-12-01T10:00:00Z',
+        'rejectionReason': 'no_sources',
+      }),
+    ])));
+    await tester.pumpAndSettle();
+
+    expect(find.text(LocaleKeys.rejection_no_sources), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+  });
+
+  testWidgets('pull to refresh reloads the list', (tester) async {
+    final repository = StubPlacesRepository([
+      ShortPlace.fromJson(const {
+        'id': 1,
+        'placeName': 'Fort VII',
+        'lng': 16.9,
+        'lat': 52.4,
+        'typeId': 1,
+        'sortofId': 1,
+        'periodId': 1,
+        'verified': true,
+      }),
+    ]);
+    await tester.pumpWidget(_screen(repository));
+    await tester.pumpAndSettle();
+    repository.places.clear();
+
+    await tester.fling(find.text('Fort VII'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fort VII'), findsNothing);
   });
 }
