@@ -81,19 +81,17 @@ class _ConfirmSignUpPageState extends State<ConfirmSignUpPage> {
       });
       if (!mounted) return;
       showSuccessToast(LocaleKeys.account_created_succes.tr());
-      _replaceWith(const InternetChecker());
+      openAppFromStart(context);
     } on ApiException catch (error) {
       showErrorToast(error.message);
       if (_confirmed && mounted) {
-        _replaceWith(const SignInOrSingUpPage());
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const SignInOrSingUpPage()),
+        );
       }
     }
   }
-
-  void _replaceWith(Widget page) => Navigator.pushReplacement(
-    context,
-    MaterialPageRoute(builder: (context) => page),
-  );
 
   @override
   Widget build(BuildContext context) {

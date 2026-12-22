@@ -69,10 +69,7 @@ class _SignUpState extends State<SignUp> {
     try {
       await runWithBusyOverlay(context, auth.signInWithGoogle);
       if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const InternetChecker()),
-      );
+      openAppFromStart(context);
       showSuccessToast(LocaleKeys.succes_signed_in.tr());
     } on ApiException catch (error) {
       showErrorToast(error.message);

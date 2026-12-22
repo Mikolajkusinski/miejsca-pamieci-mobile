@@ -258,7 +258,7 @@ class _TrailRecordState extends State<TrailRecordPage> {
     if (_isRunning) _pause();
     final id = await Navigator.push<int>(
       context,
-      MaterialPageRoute(builder: (_) => TrailForm(recording)),
+      MaterialPageRoute(builder: (_) => TrailForm.forRecording(recording)),
     );
     if (id == null || !mounted) return;
     recording.delete();

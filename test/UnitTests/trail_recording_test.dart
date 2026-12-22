@@ -100,6 +100,19 @@ void main() {
     expect(directory.listSync(), isEmpty);
   });
 
+  test('remembers the trail it was sent as', () async {
+    final recording = await store.start(owner);
+    walk(recording, 52);
+    walk(recording, 52.001);
+    recording
+      ..pause()
+      ..markSent(9);
+    final restored = (await store.load(owner))!;
+    expect(restored.trailId, 9);
+    expect(restored.points, hasLength(2));
+    expect(restored.elapsed, recording.elapsed);
+  });
+
   test('a recording without a route is not worth recovering', () async {
     walk(await store.start(owner), 52);
     expect(await store.load(owner), isNull);

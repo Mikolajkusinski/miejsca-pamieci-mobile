@@ -86,10 +86,12 @@ class StubCatalogRepository extends CatalogRepository {
 }
 
 class StubPlacesRepository extends PlacesRepository {
+  List<ShortPlace> places = [_stubPlace];
+
   StubPlacesRepository() : super(_emptyApi(), CatalogRepository(_emptyApi()));
 
   @override
-  Future<List<ShortPlace>> getAll() async => [_stubPlace];
+  Future<List<ShortPlace>> getAll() async => places;
 
   @override
   Future<Place> getById(int id) async => Place(
@@ -166,6 +168,29 @@ class DeniedForeverLocationService extends LocationService {
   Future<LocationResult> getCurrent() async => const LocationDeniedForever();
 }
 
+/// The first fix comes when [fix] completes. Like the plugin: one stream.
+class SlowLocationService extends LocationService {
+  final fix = Completer<LocationResult>();
+  final List<String> log = [];
+  bool _open = false;
+
+  @override
+  Future<LocationResult?> problem() async => null;
+
+  @override
+  Future<LocationResult> getCurrent() => fix.future;
+
+  @override
+  Stream<Position> positionStream({LocationSettings? settings}) {
+    expect(_open, isFalse, reason: 'the previous stream is still open');
+    _open = true;
+    log.add(settings == null ? 'map' : 'recording');
+    return StreamController<Position>(
+      onCancel: () async => _open = false,
+    ).stream;
+  }
+}
+
 final _session = Session(
   user: User(id: 1, username: 'Miko', email: 'miko@example.com'),
 );
@@ -176,6 +201,8 @@ Widget _shell({
   Account? account = const Account(id: 1, username: 'Miko'),
   SessionStore? store,
   AccountRepository? accounts,
+  PlacesRepository? places,
+  LocationService location = const DeniedForeverLocationService(),
 }) {
   return MultiProvider(
     providers: [
@@ -183,7 +210,7 @@ Widget _shell({
       Provider<SessionStore>.value(value: store ?? StubSessionStore(session)),
       Provider<AccountRepository>(create: (_) => accounts ?? StubAccounts(account)),
       Provider<CatalogRepository>(create: (_) => StubCatalogRepository()),
-      Provider<PlacesRepository>(create: (_) => StubPlacesRepository()),
+      Provider<PlacesRepository>(create: (_) => places ?? StubPlacesRepository()),
       Provider<OfflineSyncService>(
         create: (context) =>
             OfflineSyncService(context.read<PlacesRepository>()),
@@ -194,7 +221,7 @@ Widget _shell({
       home: MapShell(
         showWelcome: showWelcome,
         recordingStore: _recordings(),
-        locationService: const DeniedForeverLocationService(),
+        locationService: location,
         mapOverride: const SizedBox.expand(),
       ),
     ),
@@ -314,6 +341,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(LocaleKeys.recover_title), findsNothing);
     expect(_directory.listSync(), isEmpty);
+  });
+
+  testWidgets('the first fix does not take the stream from the recorder', (
+    tester,
+  ) async {
+    final location = SlowLocationService();
+    await tester.pumpWidget(_shell(session: _session, location: location));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(LocaleKeys.add_to_map));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(LocaleKeys.record_trail));
+    await tester.pumpAndSettle();
+    expect(location.log, ['map']);
+
+    location.fix.complete(
+      LocationOk(
+        Position(
+          latitude: 52,
+          longitude: 21,
+          timestamp: DateTime(2026),
+          accuracy: 5,
+          altitude: 0,
+          altitudeAccuracy: 5,
+          heading: 0,
+          headingAccuracy: 5,
+          speed: 0,
+          speedAccuracy: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(location.log, ['map']);
+
+    // The map follows the user again when the recorder closes.
+    await tester.tap(find.text(LocaleKeys.cancel));
+    await tester.pumpAndSettle();
+    expect(find.text(LocaleKeys.add_to_map), findsOneWidget);
+    expect(location.log, ['map', 'map']);
+  });
+
+  testWidgets('an ended session closes the add menu', (tester) async {
+    final accounts = SlowAccounts();
+    await tester.pumpWidget(_shell(session: _session, accounts: accounts));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(LocaleKeys.add_to_map));
+    await tester.pumpAndSettle();
+    expect(find.text(LocaleKeys.record_trail), findsOneWidget);
+
+    accounts.answer.completeError(const ApiException('expired', 401));
+    await tester.pumpAndSettle();
+    expect(find.text(LocaleKeys.record_trail), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('an entry deleted on another screen leaves the map', (
+    tester,
+  ) async {
+    final places = StubPlacesRepository();
+    await tester.pumpWidget(_shell(session: _session, places: places));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'fort');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fort VII', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+
+    await tester.tap(find.text('M'));
+    await tester.pumpAndSettle();
+    expect(find.text(LocaleKeys.my_objects), findsOneWidget);
+    places.places = [];
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(LocaleKeys.my_objects), findsNothing);
+    expect(find.byType(DraggableScrollableSheet), findsNothing);
   });
 
   testWidgets('search finds places and trails', (tester) async {

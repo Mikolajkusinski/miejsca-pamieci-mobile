@@ -154,7 +154,7 @@ http.Response _json(Object body) => http.Response(jsonEncode(body), 200,
 Future<http.Response> _router(http.Request request) async {
   final path = request.url.path;
   if (path == '/api/v1/users/me') {
-    return _json({'id': 3, 'username': 'Explorer'});
+    return _json({'id': 3, 'username': 'generated-id', 'displayName': 'Explorer'});
   }
   if (path == '/api/v1/places') return _json(_placeList);
   if (path == '/api/v1/places/12') return _json(_placeDetail);

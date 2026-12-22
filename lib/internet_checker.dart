@@ -68,3 +68,12 @@ class _InternetCheckerState extends State<InternetChecker> {
     );
   }
 }
+
+/// Starts over after signing in or out. The old map has to go: left under the
+/// new one it would keep the only position stream, and a recording would lose
+/// its background mode.
+void openAppFromStart(BuildContext context) => Navigator.pushAndRemoveUntil(
+  context,
+  MaterialPageRoute<void>(builder: (_) => const InternetChecker()),
+  (_) => false,
+);

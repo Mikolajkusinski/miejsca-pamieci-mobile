@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:memo_places_mobile/Objects/offline_place.dart';
+import 'package:memo_places_mobile/Objects/remote_image.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
@@ -52,15 +53,13 @@ class StubPlacesRepository extends PlacesRepository {
   }
 
   @override
-  Future<int> uploadImages(int placeId, List<File> images) async {
-    for (final image in images) {
-      final name = p.basename(image.path);
-      if (uploadErrors.containsKey(name)) {
-        throw ApiException('photo refused', uploadErrors[name]);
-      }
-      uploaded.add(name);
+  Future<RemoteImage> uploadImage(int placeId, File image) async {
+    final name = p.basename(image.path);
+    if (uploadErrors.containsKey(name)) {
+      throw ApiException('photo refused', uploadErrors[name]);
     }
-    return images.length;
+    uploaded.add(name);
+    return RemoteImage(id: uploaded.length, url: name);
   }
 }
 

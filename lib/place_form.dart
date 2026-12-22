@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -35,6 +37,9 @@ class _PlaceFormState extends State<PlaceForm> {
   /// failed photo changes it instead of adding another one.
   late int? _id = widget.place?.id;
 
+  /// The loaded entry, to tell whether anything changed.
+  String? _loaded;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +55,7 @@ class _PlaceFormState extends State<PlaceForm> {
       periodId: place.period,
       images: place.images,
     );
+    _loaded = _encoded(_draft());
   }
 
   @override
@@ -58,29 +64,34 @@ class _PlaceFormState extends State<PlaceForm> {
     super.dispose();
   }
 
+  PlaceDraft _draft() => PlaceDraft(
+    placeName: _data.name,
+    description: _data.description,
+    lng: _position.longitude,
+    lat: _position.latitude,
+    typeId: _data.typeId!,
+    sortofId: _data.sortofId!,
+    periodId: _data.periodId!,
+    wikiLink: _data.wikiLinkOrNull,
+    topicLink: _data.topicLinkOrNull,
+  );
+
+  static String _encoded(PlaceDraft draft) => jsonEncode(draft.toJson());
+
   Future<int> _save() async {
     final repository = context.read<PlacesRepository>();
-    final draft = PlaceDraft(
-      placeName: _data.name,
-      description: _data.description,
-      lng: _position.longitude,
-      lat: _position.latitude,
-      typeId: _data.typeId!,
-      sortofId: _data.sortofId!,
-      periodId: _data.periodId!,
-      wikiLink: _data.wikiLinkOrNull,
-      topicLink: _data.topicLinkOrNull,
-    );
+    final draft = _draft();
     var id = _id;
     if (id == null) {
       _id = id = await repository.create(draft);
     } else {
       await repository.update(id, draft);
+      if (_encoded(draft) != _loaded) _data.changeSent = true;
     }
     await sendPhotos(
       _data,
       delete: (imageId) => repository.deleteImage(id!, imageId),
-      uploadFirst: () => repository.uploadImages(id!, [_data.images.first]),
+      upload: (image) => repository.uploadImage(id!, image),
     );
     showSuccessToast(
       widget.place == null
@@ -104,5 +115,6 @@ class _PlaceFormState extends State<PlaceForm> {
       onChanged: (position) => setState(() => _position = position),
     ),
     onSave: _save,
+    fieldsChanged: () => _encoded(_draft()) != _loaded,
   );
 }

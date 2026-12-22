@@ -57,6 +57,11 @@ class PlaceFormData {
   /// Photos picked now, still to be sent.
   final List<File> images = [];
 
+  bool get photosChanged => removedImages.isNotEmpty || images.isNotEmpty;
+
+  /// A change already reached the server, though a later step failed.
+  bool changeSent = false;
+
   String get name => nameController.text.trim();
   String get description => descriptionController.text.trim();
   String? get wikiLinkOrNull {

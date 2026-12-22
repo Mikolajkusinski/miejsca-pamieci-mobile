@@ -130,11 +130,7 @@ class _ProfileState extends State<Profile> {
     // Clears Amplify credentials and the stored session.
     await context.read<AuthService>().signOut();
     if (!mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const InternetChecker()),
-      (route) => false,
-    );
+    openAppFromStart(context);
   }
 
   Widget _header() {

@@ -164,16 +164,35 @@ void main() {
     Future<void> send() => sendPhotos(
       data,
       delete: (id) async => sent.add('delete $id'),
-      uploadFirst: () async {
-        final name = data.images.first.path;
+      upload: (image) async {
+        final name = image.path;
         if (name == '2.jpg' && broken) throw const ApiException('offline');
         sent.add(name);
+        return RemoteImage(id: sent.length, url: name);
       },
     );
     await expectLater(send(), throwsA(isA<ApiException>()));
+    // The sent one still takes one of the three places.
+    expect(data.storedImages.map((image) => image.url), ['1.jpg']);
+    expect(data.images.single.path, '2.jpg');
     broken = false;
     await send();
     expect(sent, ['delete 9', '1.jpg', '2.jpg']);
+    expect(data.storedImages, hasLength(2));
+    data.dispose();
+  });
+
+  test('a photo that is already deleted does not block the new ones', () async {
+    final data = PlaceFormData()
+      ..removedImages.add(const RemoteImage(id: 9, url: ''))
+      ..images.add(File('1.jpg'));
+    await sendPhotos(
+      data,
+      delete: (_) async => throw const ApiException('not found', 404),
+      upload: (image) async => RemoteImage(id: 1, url: image.path),
+    );
+    expect(data.photosChanged, isFalse);
+    expect(data.storedImages.single.id, 1);
     data.dispose();
   });
 }

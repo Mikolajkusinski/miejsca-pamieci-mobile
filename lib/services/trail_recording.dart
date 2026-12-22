@@ -24,9 +24,15 @@ class TrailRecording {
   Duration _before = Duration.zero;
   DateTime? _since;
 
+  int? _trailId;
+
   TrailRecording._(this._file, this._now);
 
   List<LatLng> get points => List.unmodifiable(_points);
+
+  /// The trail on the server, once it was sent. The recording stays until its
+  /// photos are there too.
+  int? get trailId => _trailId;
   double get km => _accumulator.totalKm;
   bool get isPaused => _since == null;
 
@@ -63,6 +69,13 @@ class TrailRecording {
     final now = _now();
     _since = now;
     _write(['resume', now.millisecondsSinceEpoch]);
+  }
+
+  /// Remembers the trail made from this recording, so that saving again after
+  /// a failed photo doesn't add another one.
+  void markSent(int trailId) {
+    _trailId = trailId;
+    _write(['sent', trailId, _now().millisecondsSinceEpoch]);
   }
 
   /// Deletes the file: the trail was sent or thrown away.
@@ -104,6 +117,8 @@ class TrailRecording {
         case 'pause':
           _before += last.difference(_since ?? last);
           _since = null;
+        case 'sent':
+          _trailId = (line[1]! as num).toInt();
         case final num latitude:
           _accept(
             Position(

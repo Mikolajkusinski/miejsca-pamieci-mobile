@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:memo_places_mobile/Objects/remote_image.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
 import 'package:memo_places_mobile/Objects/trail.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
@@ -90,13 +91,14 @@ class TrailsRepository {
 
   Future<void> delete(int id) => _api.delete('/api/v1/paths/$id');
 
-  Future<int> uploadImages(int trailId, List<File> images) async {
-    var uploaded = 0;
-    for (final image in images) {
-      await _api.multipart('/api/v1/paths/$trailId/images/', const {}, image);
-      uploaded++;
-    }
-    return uploaded;
+  /// Adds one photo and returns it as stored on the server.
+  Future<RemoteImage> uploadImage(int trailId, File image) async {
+    final json = await _api.multipart(
+      '/api/v1/paths/$trailId/images/',
+      const {},
+      image,
+    );
+    return RemoteImage.fromJson(json as Map<String, dynamic>);
   }
 
   Future<void> deleteImage(int trailId, int imageId) =>

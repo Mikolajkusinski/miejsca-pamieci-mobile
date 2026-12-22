@@ -104,6 +104,9 @@ class _MapShellState extends State<MapShell> {
   LocationResult? _locationResult;
   StreamSubscription<Position>? _positionSubscription;
 
+  /// The recorder has the plugin's only position stream now.
+  bool _recorderOpen = false;
+
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   final GlobalKey _topKey = GlobalKey();
@@ -196,7 +199,11 @@ class _MapShellState extends State<MapShell> {
     } on ApiException catch (error) {
       if (error.statusCode != 401) return;
       showInfoToast(error.message);
-      if (mounted) setState(() => _session = null);
+      if (!mounted) return;
+      setState(() {
+        _session = null;
+        if (_menu == _Menu.add) _menu = null;
+      });
     }
   }
 
@@ -256,12 +263,28 @@ class _MapShellState extends State<MapShell> {
         _places = places;
         _trails = trails;
         _catalogs = Catalogs(types: types, sortofs: sortofs, periods: periods);
+        _selection = _current(_selection);
       });
       _updateMarkers();
     } on Object catch (error) {
       // `.wait` throws a ParallelWaitError, which is an Error.
       logError('Map data failed to load', error: error, name: 'map');
       if (mounted) setState(() => _loadFailed = true);
+    }
+  }
+
+  /// [selection] as just loaded, or null when the entry is gone. A new object,
+  /// so that an open sheet loads its details again.
+  MapSelection? _current(MapSelection? selection) {
+    switch (selection) {
+      case null:
+        return null;
+      case SelectedPlace(:final place):
+        final now = _places.where((other) => other.id == place.id).firstOrNull;
+        return now == null ? null : SelectedPlace(now);
+      case SelectedTrail(:final trail):
+        final now = _trails.where((other) => other.id == trail.id).firstOrNull;
+        return now == null ? null : SelectedTrail(now);
     }
   }
 
@@ -278,6 +301,8 @@ class _MapShellState extends State<MapShell> {
   }
 
   void _followPosition() {
+    // The first fix can arrive when the recorder is already open.
+    if (_recorderOpen) return;
     _positionSubscription ??= widget.locationService.positionStream().listen(
       (position) {
         if (!mounted) return;
@@ -573,10 +598,13 @@ class _MapShellState extends State<MapShell> {
   }
 
   Future<void> _recordTrail([TrailRecording? unfinished]) async {
-    final owner = _session!.user.email;
+    final owner = _session?.user.email;
+    // The sign-in can end while a menu or a dialog is open.
+    if (owner == null) return _openAccount();
     if (unfinished == null && await _offerRecovery()) return;
     if (!mounted) return;
     // The location plugin has one stream at a time; the recorder needs its own.
+    _recorderOpen = true;
     final following = _positionSubscription;
     _positionSubscription = null;
     await following?.cancel();
@@ -591,14 +619,17 @@ class _MapShellState extends State<MapShell> {
       ),
     );
     if (!mounted) return;
-    if (following != null) _followPosition();
+    _recorderOpen = false;
+    if (following != null || _locationResult is LocationOk) _followPosition();
     await _showTrail(id);
   }
 
   /// Asks what to do with a recording the user didn't finish. Returns true when
   /// there was one.
   Future<bool> _offerRecovery() async {
-    final recording = await widget.recordingStore.load(_session!.user.email);
+    final owner = _session?.user.email;
+    if (owner == null) return false;
+    final recording = await widget.recordingStore.load(owner);
     if (recording == null || !mounted) return false;
     setState(() => _menu = null);
     final choice = await showRecoveryDialog(context, recording);
@@ -607,7 +638,11 @@ class _MapShellState extends State<MapShell> {
         if (mounted) await _recordTrail(recording);
       case Recovery.finish:
         if (!mounted) break;
-        final id = await _open<int>(TrailForm(recording));
+        if (_session == null) {
+          await _openAccount();
+          break;
+        }
+        final id = await _open<int>(TrailForm.forRecording(recording));
         if (id == null) break;
         recording.delete();
         await _showTrail(id);

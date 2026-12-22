@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/Objects/moderation.dart';
+import 'package:memo_places_mobile/Objects/remote_image.dart';
 import 'package:memo_places_mobile/forms/place_form_fields.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/shared/app_page.dart';
@@ -27,6 +30,10 @@ class MemoryFormPage extends StatefulWidget {
   /// next try must not repeat what already succeeded.
   final Future<Object?> Function() onSave;
 
+  /// Whether the fields differ from the loaded entry; null when they don't
+  /// have to.
+  final bool Function()? fieldsChanged;
+
   const MemoryFormPage({
     super.key,
     required this.title,
@@ -35,6 +42,7 @@ class MemoryFormPage extends StatefulWidget {
     required this.positionTitle,
     required this.position,
     required this.onSave,
+    this.fieldsChanged,
     this.showSortof = true,
     this.showLinks = true,
     this.moderation,
@@ -65,6 +73,16 @@ class _MemoryFormPageState extends State<MemoryFormPage> {
     // Categories still loading: there is nothing to validate yet.
     if (data.typeId == null || data.periodId == null) return;
     FocusScope.of(context).unfocus();
+    // The server ignores a save without changes, so the entry would stay
+    // rejected.
+    final fieldsChanged = widget.fieldsChanged?.call() ?? true;
+    if ((widget.moderation?.isRejected ?? false) &&
+        !fieldsChanged &&
+        !data.photosChanged &&
+        !data.changeSent) {
+      showInfoToast(LocaleKeys.rejected_fix_hint.tr());
+      return;
+    }
     try {
       final result = await runWithBusyOverlay(context, widget.onSave);
       if (mounted) Navigator.pop(context, result);
@@ -191,21 +209,29 @@ class _FormLoaderState<T> extends State<FormLoader<T>> {
   );
 }
 
-/// Sends photo changes one at a time. What succeeded leaves [data], so trying
-/// again continues where it stopped.
+/// Sends photo changes one at a time. What succeeded is no longer waiting in
+/// [data], so trying again continues where it stopped.
 Future<void> sendPhotos(
   PlaceFormData data, {
   required Future<void> Function(int imageId) delete,
-  required Future<void> Function() uploadFirst,
+  required Future<RemoteImage> Function(File image) upload,
 }) async {
   try {
     while (data.removedImages.isNotEmpty) {
-      await delete(data.removedImages.first.id);
+      try {
+        await delete(data.removedImages.first.id);
+      } on ApiException catch (error) {
+        // Already gone: an earlier try worked but its answer got lost.
+        if (error.statusCode != 404) rethrow;
+      }
       data.removedImages.removeAt(0);
+      data.changeSent = true;
     }
     while (data.images.isNotEmpty) {
-      await uploadFirst();
+      final stored = await upload(data.images.first);
       data.images.removeAt(0);
+      data.storedImages.add(stored);
+      data.changeSent = true;
     }
   } on ApiException catch (error) {
     throw ApiException(

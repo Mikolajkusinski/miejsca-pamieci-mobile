@@ -4,6 +4,8 @@ import 'package:memo_places_mobile/services/api_client.dart';
 class Account {
   /// The id places and trails refer to; Cognito sessions don't know it.
   final int id;
+
+  /// The name others see; empty when the server didn't send it.
   final String username;
 
   const Account({required this.id, required this.username});
@@ -26,6 +28,7 @@ class AccountRepository {
 
   static Account _parse(Map<String, dynamic> json) => Account(
     id: (json['id'] as num).toInt(),
-    username: json['username'] as String? ?? '',
+    // Not `username`: until the user changes it, that is a generated id.
+    username: json['displayName'] as String? ?? '',
   );
 }
