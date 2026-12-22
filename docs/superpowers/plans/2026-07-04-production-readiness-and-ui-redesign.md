@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status: closed 2026-12-22.** All phases were merged (PRs #1–#8). The remaining unticked items (Cognito check, Maps keys, device passes, comparison with the web app) moved to [`2026-12-22-terra-rework-and-store-release.md`](2026-12-22-terra-rework-and-store-release.md), which also replaces the cyan/slate look described here.
+
 **Goal:** Bring the Flutter app (memo_places_mobile) to production quality: modern map-first UI matching the web app's cyan/slate theme, hardened error handling and security, current SDK toolchain, and store-ready builds.
 
 **Architecture:** Keep the existing Flutter + Provider + easy_localization stack, but introduce a thin service layer (`ApiClient` + `SessionStore`) that every screen goes through, a single design-token file that mirrors the web theme, and a full-screen map shell where every other surface is a floating overlay or bottom sheet on top of the map.
@@ -13,20 +15,23 @@
 ## Execution Log (state for continuing in a new session)
 
 **Decisions (confirmed with product owner 2026-07-04):**
+
 - Backend: **Option A** (.NET API + Cognito). Cognito pool **not deployed yet** → app built against placeholder config; real ids go into `env/dev.json`/`env/prod.json` via `--dart-define-from-file` (see README "Configuration").
 - Dev API base is `http://10.0.2.2:5158` (BackendDotNet's local port per the web repo, not the 5000 the plan guessed).
 - Android application ID: `pl.memoryplaces.mobile` (confirmed).
 
 **Branches/PRs (one per phase; stacking corrected 2026-07-04):**
+
 - Phase 0 → PR #1 (squash-merged to main).
-- Phase 1 → PR #2 was merged into the *phase-0 branch* (stacked-PR mishap), not main.
-- Phase 2 → PR #3 was merged into the *phase-1 branch*, not main.
+- Phase 1 → PR #2 was merged into the _phase-0 branch_ (stacked-PR mishap), not main.
+- Phase 2 → PR #3 was merged into the _phase-1 branch_, not main.
 - Recovery: PR #4 (`phase-1-api-auth` → main) carries **Phases 1+2 together**; main was tied in with an `-s ours` merge (main's squashed Phase 0 tree verified byte-identical to commit aa84fce in this branch's history — nothing lost). After PR #4 merges, all phase branches are fully contained in main and deleted.
 - **Phases 0–4 complete and merged** (Phase 3 → PR #5, Phase 4 → PR #6; all phase branches deleted).
 - **Phase 5 complete and merged** (PR #7). Only Task 5.1's Maps-key rotation stays open as an owner action (see Phase 5 deviations).
 - **Phase 6 complete** → PR #8 (`phase-6-production-readiness` → main). All agent-executable plan work is done after it merges; what remains is the owner-action list in the Phase 6 deviations (device passes, TestFlight, key rotation, real prod config, Cognito pool).
 
 **Deviations from the written plan:**
+
 - `mykey.jks` was never actually committed (B6 partly stale); the dangling signing config was removed. Release builds are **debug-signed until Task 6.4** (acknowledged on PR #1).
 - Kotlin **2.2.20** instead of 2.1.20 (2.1.x K2 compiler crashes on google_maps_flutter_android's generated code).
 - `minSdkVersion flutter.minSdkVersion` (owner's adjustment) instead of hardcoded 23.
@@ -40,6 +45,7 @@
 - Places/paths list endpoints are OData-paged (PageSize 25, MaxTop 100): repositories page with `$top=100&$skip=N`.
 
 **Phase 2 deviations:**
+
 - `mainPage.dart` → `main_page.dart` (not `main_shell.dart` — Phase 3 introduces `lib/map/map_shell.dart` as its replacement anyway).
 - `custom_exception.dart` kept (renamed): the legacy edit/offline forms and `home.dart` still throw it; it dies with them in Phases 3/4.
 - `test/UnitTests/distance_algorythm_test.dart` deleted in favor of `trail_math_test.dart` (tests `filterAndAccumulate` + `TrailAccumulator` in `lib/services/trail_math.dart`).
@@ -51,6 +57,7 @@
 - New locale keys added ×4 languages: `location_services_off`, `open_settings`, `sync_result`, `recording_notification_title/text`, `keep_app_open_info`, `invalid_email`.
 
 **Phase 3 deviations (branch `phase-3-design-system-map-shell`, 2026-07-05):**
+
 - Manrope is **bundled** under `google_fonts/` (4 weights, hashes match google_fonts' expected files) so nothing is fetched at runtime — offline-safe and deterministic in tests. The `google_fonts` package still supplies the TextTheme.
 - `MarkerFactory.load()` takes no `BuildContext` (uses rootBundle) — avoids inherited-widget lookups from initState.
 - Marker PNGs authored as SVG → rasterized 1x/2x/3x via rsvg-convert; legacy `unknown_marker.PNG`/`user_marker.PNG` deleted.
@@ -62,6 +69,7 @@
 - Device screenshot passes (light/dark, sheet states) deferred to Phase 6.5 — no Android emulator available this session; markers verified by rendered-PNG inspection.
 
 **Phase 4 deviations (branch `phase-4-screen-redesign`, 2026-07-05):**
+
 - Manrope aside, all new strings landed as locale keys ×4 (auth: `continue_with_google`, `welcome_tagline`, 5 `pass_rule_*`; forms: `retry_images`, `images_upload_failed`; lists: `add_first_place`, `record_first_trail`; profile: `language`, `theme_mode`, `theme_system/light/dark`).
 - Welcome hero is a stylized SVG-authored `map_hero.png` (blurred + theme-aware scrim), not a live map screenshot.
 - Both **edit forms migrated off the dead Django endpoints** onto the repositories (they had survived Phase 2 untouched); My Places/My Trails deletes likewise. The backend numeric user id now comes from `GET /api/v1/users/me` (`fetchBackendUserId`) instead of the Cognito session's id 0.
@@ -72,11 +80,13 @@
 - Widget tests added: place_form_fields (catalog retry, trail variant, image grid), my_places (empty CTA, card + badge), PasswordRules parity; suite at 62 green, analyze 0.
 
 **Phase 5 deviations (branch `phase-5-security-and-privacy-hardening`, 2026-07-05):**
+
 - Maps key rotation is an **owner action** (Google Cloud console), documented in README "Configuration"; history scan confirmed no key was ever committed to this repo. Android SHA-1 restriction waits for the Task 6.4 upload keystore.
 - iOS: beyond the planned keys, dropped `NSLocationAlwaysAndWhenInUseUsageDescription` and the unused `NSMicrophoneUsageDescription`; replaced the dead google_sign_in `CFBundleURLSchemes` entry with the `memoryplaces` Cognito Hosted-UI callback scheme (Android's matching intent filter lands with the blocked Task 1.3 Step 3 once the pool exists). `InfoPlist.strings` ×4 + `PrivacyInfo.xcprivacy` wired into the pbxproj by hand (variant group, knownRegions) and verified present in a built `Runner.app`.
 - Task 5.3's trim/max-length items were already satisfied by the Phase 4 forms; the new work was `parseSafeHttpUrl` (form validation + link launching) and the 10 MB per-image cap. New locale keys ×4: `invalid_link`, `image_too_large`.
 
 **Phase 6 deviations (branch `phase-6-production-readiness`, 2026-07-05):**
+
 - The codebase was already `print`-free with only deliberate, comment-documented catch fallbacks — `log.dart` exists (`logInfo`/`logError`) and main.dart's `debugPrint` moved onto it; nothing else needed replacing.
 - The happy-path integration test fakes the network **in-process** (MockClient serving backend-shaped JSON) and seeds the session straight into `SessionStore` — the plan's "sign in" leg is impossible until the Cognito pool exists; swap the seeding for `AuthService.signIn` then. Verified on the iPhone 15 Pro **simulator** (no Android emulator on this machine).
 - Release signing falls back to debug signing when `key.properties` is absent, so CI and fresh clones still build; the upload keystore + credentials live on the owner's machine (`~/keystores/`, git-ignored `android/key.properties`) and must be backed up.
@@ -89,35 +99,35 @@
 
 ### 🔴 Blockers — the app cannot ship as-is
 
-| # | Problem | Where |
-|---|---------|-------|
-| B1 | **Compile errors on current Flutter**: `DialogTheme` passed where `DialogThemeData` is required (2 errors from `flutter analyze`) | `lib/Theme/theme.dart:28`, `lib/Theme/theme.dart:55` |
-| B2 | **Release builds have no network access**: `android.permission.INTERNET` exists only in the *debug* manifest; the main manifest never declares it | `android/app/src/main/AndroidManifest.xml` |
-| B3 | **API points at a dev machine over cleartext HTTP**: `http://localhost:8000/memo_places/` is hardcoded; Android 9+ and iOS ATS block cleartext by default, so even with a real host this fails | `lib/apiConstants.dart:2` |
-| B4 | **Backend drift**: the web repo has migrated to a .NET API (`/api/v1/*`, `Authorization: Bearer <Cognito token>`, `201 Created` for creates). The Django API the mobile app targets no longer exists in the repos. Every endpoint, status-code check, and the `"JWT"` header are wrong against the live backend | all of `lib/apiConstants.dart`, every screen doing HTTP |
-| B5 | **Writes are unauthenticated**: place/trail create, update and delete send **no auth header at all** (only `editProfile.dart` and the Google sign-in check attach one) | `lib/place_form.dart:102`, `lib/myPlaces.dart:134`, `lib/myTrails.dart:134`, `lib/placeEditForm.dart:100`, `lib/trailForm.dart:128` |
-| B6 | **Play Store requirements**: `applicationId "com.example.memo_places_mobile"` (reserved namespace — Play rejects it), `targetSdkVersion 34` (Play requires 35+ since Aug 2025), release build signed with a committed debug keystore (`mykey.jks`, password `android` in the repo) | `android/app/build.gradle` |
-| B7 | **Ancient Android toolchain**: AGP 7.3.0, Gradle 7.6.3, Kotlin 1.7.10, Java 1.8 — incompatible with compileSdk 35/36 and current plugin versions | `android/settings.gradle`, `android/gradle/wrapper/gradle-wrapper.properties` |
+| #   | Problem                                                                                                                                                                                                                                                                                                         | Where                                                                                                                               |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | **Compile errors on current Flutter**: `DialogTheme` passed where `DialogThemeData` is required (2 errors from `flutter analyze`)                                                                                                                                                                               | `lib/Theme/theme.dart:28`, `lib/Theme/theme.dart:55`                                                                                |
+| B2  | **Release builds have no network access**: `android.permission.INTERNET` exists only in the _debug_ manifest; the main manifest never declares it                                                                                                                                                               | `android/app/src/main/AndroidManifest.xml`                                                                                          |
+| B3  | **API points at a dev machine over cleartext HTTP**: `http://localhost:8000/memo_places/` is hardcoded; Android 9+ and iOS ATS block cleartext by default, so even with a real host this fails                                                                                                                  | `lib/apiConstants.dart:2`                                                                                                           |
+| B4  | **Backend drift**: the web repo has migrated to a .NET API (`/api/v1/*`, `Authorization: Bearer <Cognito token>`, `201 Created` for creates). The Django API the mobile app targets no longer exists in the repos. Every endpoint, status-code check, and the `"JWT"` header are wrong against the live backend | all of `lib/apiConstants.dart`, every screen doing HTTP                                                                             |
+| B5  | **Writes are unauthenticated**: place/trail create, update and delete send **no auth header at all** (only `editProfile.dart` and the Google sign-in check attach one)                                                                                                                                          | `lib/place_form.dart:102`, `lib/myPlaces.dart:134`, `lib/myTrails.dart:134`, `lib/placeEditForm.dart:100`, `lib/trailForm.dart:128` |
+| B6  | **Play Store requirements**: `applicationId "com.example.memo_places_mobile"` (reserved namespace — Play rejects it), `targetSdkVersion 34` (Play requires 35+ since Aug 2025), release build signed with a committed debug keystore (`mykey.jks`, password `android` in the repo)                              | `android/app/build.gradle`                                                                                                          |
+| B7  | **Ancient Android toolchain**: AGP 7.3.0, Gradle 7.6.3, Kotlin 1.7.10, Java 1.8 — incompatible with compileSdk 35/36 and current plugin versions                                                                                                                                                                | `android/settings.gradle`, `android/gradle/wrapper/gradle-wrapper.properties`                                                       |
 
 ### 🟠 High-priority bugs
 
-| # | Problem | Where |
-|---|---------|-------|
-| H1 | JWT stored **in plaintext SharedPreferences**, never refreshed, expiry never checked — after it expires, authenticated calls silently fail until manual sign-out | `lib/signIn.dart:86`, `lib/services/dataService.dart:189` |
-| H2 | Loading dialog leaks forever on any network exception: only `CustomException` is caught, so a `SocketException`/timeout leaves the modal spinner up permanently | `lib/signIn.dart:62-103`, `lib/signUp.dart:62-101` |
-| H3 | Permission-denied on location = **eternal spinner**: `_getCurrentLocation()` returns `Future.error(...)` but the `.then` chain has no error handler, so `_isLoading` never clears and nothing is shown | `lib/home.dart:55-65` |
-| H4 | `late StreamSubscription` crash: if location permission is denied, `_positionStreamSubscription` is never assigned, and `dispose()` throws `LateInitializationError` | `lib/home.dart:71`, same pattern `lib/trailRecordPage.dart:49` |
-| H5 | **Offline data loss**: `_syncPlaceData` deletes all locally saved places (`deleteLocalData('places')`) even when uploads failed | `lib/mainPage.dart:136` |
-| H6 | Google sign-up crash: `user.copyWith(jwtToken: jsonDecode(secondResponse.body))` passes a `Map` where a `String` is required — runtime type error on the new-account path | `lib/services/googleSignInApi.dart:86` |
-| H7 | `InternetChecker` races its own `late` fields: `user`/`welcomePageDisplayed` are set in `initState().then(...)` but read in `build()` via a *separate* `FutureBuilder` — `LateInitializationError` when the builder wins the race; it also writes prefs during build | `lib/internetChecker.dart:47-98` |
-| H8 | Sign-out uses `Navigator.push` (not `pushReplacement`), so the back button returns to the logged-in profile | `lib/profile.dart:29-36` |
-| H9 | `try/catch` around `.then()` catches nothing: async fetch errors in `PlaceDetails`/`PlaceForm` initState are unhandled → stuck spinners | `lib/placeDetails.dart:29-41`, `lib/place_form.dart:54-72` |
-| H10 | Trail recording dies when the screen locks: no foreground service / background-location permission; distance uses raw GPS jitter (no `distanceFilter`/accuracy filter) so it over-counts; timer drifts (counts callbacks, not elapsed time) | `lib/trailRecordPage.dart` |
-| H11 | No request timeouts anywhere; no `mounted` checks after `await` (dozens of `use_build_context_synchronously` analyzer warnings) | all HTTP call sites |
-| H12 | `PopScope(canPop: false)` disables Android back entirely on the main page | `lib/mainPage.dart:169` |
-| H13 | Connectivity check is one-shot and only accepts wifi/mobile — ethernet/VPN counts as "offline"; app never reacts to connectivity changes after launch | `lib/internetChecker.dart:68-90` |
-| H14 | "Reset password" also logs the user out (removes stored user, navigates away) | `lib/editProfile.dart:46-69` |
-| H15 | `_user!` null-assert races: profile and place form dereference `_user!` before the async load can finish | `lib/profile.dart:105`, `lib/place_form.dart:98` |
+| #   | Problem                                                                                                                                                                                                                                                              | Where                                                          |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| H1  | JWT stored **in plaintext SharedPreferences**, never refreshed, expiry never checked — after it expires, authenticated calls silently fail until manual sign-out                                                                                                     | `lib/signIn.dart:86`, `lib/services/dataService.dart:189`      |
+| H2  | Loading dialog leaks forever on any network exception: only `CustomException` is caught, so a `SocketException`/timeout leaves the modal spinner up permanently                                                                                                      | `lib/signIn.dart:62-103`, `lib/signUp.dart:62-101`             |
+| H3  | Permission-denied on location = **eternal spinner**: `_getCurrentLocation()` returns `Future.error(...)` but the `.then` chain has no error handler, so `_isLoading` never clears and nothing is shown                                                               | `lib/home.dart:55-65`                                          |
+| H4  | `late StreamSubscription` crash: if location permission is denied, `_positionStreamSubscription` is never assigned, and `dispose()` throws `LateInitializationError`                                                                                                 | `lib/home.dart:71`, same pattern `lib/trailRecordPage.dart:49` |
+| H5  | **Offline data loss**: `_syncPlaceData` deletes all locally saved places (`deleteLocalData('places')`) even when uploads failed                                                                                                                                      | `lib/mainPage.dart:136`                                        |
+| H6  | Google sign-up crash: `user.copyWith(jwtToken: jsonDecode(secondResponse.body))` passes a `Map` where a `String` is required — runtime type error on the new-account path                                                                                            | `lib/services/googleSignInApi.dart:86`                         |
+| H7  | `InternetChecker` races its own `late` fields: `user`/`welcomePageDisplayed` are set in `initState().then(...)` but read in `build()` via a _separate_ `FutureBuilder` — `LateInitializationError` when the builder wins the race; it also writes prefs during build | `lib/internetChecker.dart:47-98`                               |
+| H8  | Sign-out uses `Navigator.push` (not `pushReplacement`), so the back button returns to the logged-in profile                                                                                                                                                          | `lib/profile.dart:29-36`                                       |
+| H9  | `try/catch` around `.then()` catches nothing: async fetch errors in `PlaceDetails`/`PlaceForm` initState are unhandled → stuck spinners                                                                                                                              | `lib/placeDetails.dart:29-41`, `lib/place_form.dart:54-72`     |
+| H10 | Trail recording dies when the screen locks: no foreground service / background-location permission; distance uses raw GPS jitter (no `distanceFilter`/accuracy filter) so it over-counts; timer drifts (counts callbacks, not elapsed time)                          | `lib/trailRecordPage.dart`                                     |
+| H11 | No request timeouts anywhere; no `mounted` checks after `await` (dozens of `use_build_context_synchronously` analyzer warnings)                                                                                                                                      | all HTTP call sites                                            |
+| H12 | `PopScope(canPop: false)` disables Android back entirely on the main page                                                                                                                                                                                            | `lib/mainPage.dart:169`                                        |
+| H13 | Connectivity check is one-shot and only accepts wifi/mobile — ethernet/VPN counts as "offline"; app never reacts to connectivity changes after launch                                                                                                                | `lib/internetChecker.dart:68-90`                               |
+| H14 | "Reset password" also logs the user out (removes stored user, navigates away)                                                                                                                                                                                        | `lib/editProfile.dart:46-69`                                   |
+| H15 | `_user!` null-assert races: profile and place form dereference `_user!` before the async load can finish                                                                                                                                                             | `lib/profile.dart:105`, `lib/place_form.dart:98`               |
 
 ### 🟡 Hygiene / missing pieces
 
@@ -163,6 +173,7 @@ Confirm Option A/B with the product owner before starting Phase 1. Phases 0, 2, 
 ### Task 0.1: Fix the two compile errors
 
 **Files:**
+
 - Modify: `lib/Theme/theme.dart:27-28`, `lib/Theme/theme.dart:54-55`
 
 - [x] **Step 1:** Replace both occurrences:
@@ -186,6 +197,7 @@ dialogTheme: DialogThemeData(surfaceTintColor: lightColorScheme.scrim),
 ### Task 0.2: Android manifest — permissions that match reality
 
 **Files:**
+
 - Modify: `android/app/src/main/AndroidManifest.xml`
 
 - [x] **Step 1:** Add INTERNET and remove obsolete storage permissions. The permission block becomes exactly:
@@ -204,6 +216,7 @@ dialogTheme: DialogThemeData(surfaceTintColor: lightColorScheme.scrim),
 ### Task 0.3: Upgrade the Android toolchain
 
 **Files:**
+
 - Modify: `android/settings.gradle`, `android/gradle/wrapper/gradle-wrapper.properties`, `android/app/build.gradle`, `android/gradle.properties`
 
 - [x] **Step 1:** `android/gradle/wrapper/gradle-wrapper.properties`:
@@ -254,6 +267,7 @@ android {
 ### Task 0.4: Dependency cleanup and upgrades
 
 **Files:**
+
 - Modify: `pubspec.yaml`, `ios/Runner/AppDelegate.swift`, `ios/Podfile`
 
 - [x] **Step 1:** Rewrite the dependency blocks:
@@ -271,8 +285,8 @@ dependencies:
   http: ^1.5.0
   google_maps_flutter: ^2.14.0
   geolocator: ^14.0.0
-  shared_preferences: ^2.5.0        # non-sensitive prefs only
-  flutter_secure_storage: ^9.2.4    # NEW: tokens live here
+  shared_preferences: ^2.5.0 # non-sensitive prefs only
+  flutter_secure_storage: ^9.2.4 # NEW: tokens live here
   jwt_decoder: ^2.0.1
   flutter_svg: ^2.2.0
   url_launcher: ^6.3.0
@@ -285,7 +299,7 @@ dependencies:
   easy_localization: ^3.0.8
   provider: ^6.1.0
   path_provider: ^2.1.5
-  google_fonts: ^6.3.0              # NEW: Manrope display face (Phase 3)
+  google_fonts: ^6.3.0 # NEW: Manrope display face (Phase 3)
 
 dev_dependencies:
   flutter_test:
@@ -294,7 +308,7 @@ dev_dependencies:
     sdk: flutter
   flutter_launcher_icons: ^0.14.0
   flutter_lints: ^6.0.0
-  mockito: ^5.5.0                   # moved out of runtime deps
+  mockito: ^5.5.0 # moved out of runtime deps
 ```
 
 Removed: `flutter_config` (abandoned), `carousel_slider` (discontinued → replace usages with Flutter's built-in `CarouselView` or a plain `PageView` in Phase 4), `dartdoc` and `cross_file` (unused as direct deps).
@@ -321,6 +335,7 @@ Add to `ios/Runner/Info.plist`: `<key>GMSApiKey</key><string>$(GOOGLE_MAPS_API_K
 ### Task 1.1: Environment configuration
 
 **Files:**
+
 - Create: `lib/config/app_config.dart`
 - Create: `env/dev.json`, `env/prod.json` (git-ignored prod values)
 
@@ -351,10 +366,12 @@ Run configs become `flutter run --dart-define-from-file=env/dev.json`. Document 
 ### Task 1.2: SessionStore — secure token handling
 
 **Files:**
+
 - Create: `lib/services/session_store.dart`
 - Test: `test/UnitTests/session_store_test.dart`
 
 **Interfaces (later tasks rely on exactly these):**
+
 - `Future<Session?> SessionStore.load()`
 - `Future<void> SessionStore.save(Session session)`
 - `Future<void> SessionStore.clear()`
@@ -368,11 +385,13 @@ Run configs become `flutter run --dart-define-from-file=env/dev.json`. Document 
 ### Task 1.3: Cognito auth (amplify_flutter)
 
 **Files:**
+
 - Create: `lib/services/auth_service.dart`, `lib/amplifyconfiguration.dart` (values copied from the web app's `FrontendV2/src/features/auth/amplify.ts` pool/client IDs — mobile needs its **own app client** in the same user pool, created in the Cognito console)
 - Modify: `lib/main.dart` (Amplify.configure before runApp)
 - Delete (at end of phase): `lib/services/googleSignInApi.dart`
 
 **Interfaces:**
+
 - `Future<Session> AuthService.signIn(String email, String password)`
 - `Future<void> AuthService.signUp(String email, String username, String password)` (+ `confirmSignUp(email, code)`)
 - `Future<Session> AuthService.signInWithGoogle()` (Cognito federated Google — replaces google_sign_in flow entirely)
@@ -381,7 +400,7 @@ Run configs become `flutter run --dart-define-from-file=env/dev.json`. Document 
 
 - [x] **Step 1:** Add `amplify_flutter: ^2.6.0`, `amplify_auth_cognito: ^2.6.0` to pubspec.
 - [x] **Step 2:** Implement `AuthService` wrapping `Amplify.Auth`; every method maps Amplify exceptions to `ApiException` (Task 1.4) with localized messages (`LocaleKeys.bad_credentials`, `LocaleKeys.account_exist`, `LocaleKeys.alert_error`).
-- [ ] **Step 3:** Manual verification against the dev user pool: sign in with a test user, print `currentAccessToken()`, call `GET /api/v1/places` with it via curl → 200. *(BLOCKED 2026-07-04: Cognito pool not deployed yet — app runs with empty Cognito ids in anonymous mode; run this once real ids exist in `env/*.json`.)*
+- [ ] **Step 3:** Manual verification against the dev user pool: sign in with a test user, print `currentAccessToken()`, call `GET /api/v1/places` with it via curl → 200. _(BLOCKED 2026-07-04: Cognito pool not deployed yet — app runs with empty Cognito ids in anonymous mode; run this once real ids exist in `env/*.json`.)_
 - [x] **Step 4:** Commit: `feat: Cognito auth via Amplify, replacing custom JWT + google_sign_in flows`
 
 > **Option B fallback:** skip Amplify; `AuthService` keeps POSTing to the Django token endpoint but stores tokens via `SessionStore`, checks `isExpired` before each request, and signs the user out (with a toast) on expiry.
@@ -389,11 +408,13 @@ Run configs become `flutter run --dart-define-from-file=env/dev.json`. Document 
 ### Task 1.4: ApiClient — one way to talk to the backend
 
 **Files:**
+
 - Create: `lib/services/api_client.dart`, `lib/services/api_exception.dart`
 - Test: `test/UnitTests/api_client_test.dart` (uses `http.MockClient`)
 - Delete (once callers migrate): `lib/customExeption.dart`
 
 **Interfaces:**
+
 - `class ApiException implements Exception { final String message; final int? statusCode; }` — `message` is already localized.
 - `class ApiClient { ApiClient(this._auth, {http.Client? inner}); Future<dynamic> get(String path); Future<dynamic> post(String path, {Object? body}); Future<dynamic> put(String path, {Object? body}); Future<void> delete(String path); Future<dynamic> multipart(String path, Map<String,String> fields, List<File> files, {String fileField = 'file'}); }`
 - All methods: prefix `AppConfig.apiBaseUrl`, attach `Authorization: Bearer <token>` when `AuthService.currentAccessToken()` returns one, `Content-Type: application/json`, `.timeout(const Duration(seconds: 15))`, decode `utf8.decode(response.bodyBytes)`.
@@ -408,12 +429,14 @@ Run configs become `flutter run --dart-define-from-file=env/dev.json`. Document 
 ### Task 1.5: Repositories against `/api/v1`
 
 **Files:**
+
 - Create: `lib/services/places_repository.dart`, `lib/services/trails_repository.dart`, `lib/services/catalog_repository.dart` (types/sortofs/periods → the .NET `Categories` endpoints), `lib/services/contact_repository.dart`
 - Rewrite: `lib/apiConstants.dart` → shrink to path constants under `/api/v1` (`/api/v1/places`, `/api/v1/paths`, `/api/v1/place-images`, … — read the exact routes from `miejsca-pamieci-web/BackendDotNet/src/MemoryPlaces.Api/Features/*/​*Endpoints.cs` while implementing; delete the email-mangling `.`→`&` helpers)
 - Modify: `lib/services/dataService.dart` → its fetch functions delegate to the repositories (then delete it once all callers are migrated in Phases 2/4)
 - Test: `test/UnitTests/places_repository_test.dart`
 
 **Interfaces:**
+
 - `Future<List<Place>> PlacesRepository.getAll()` / `Future<Place> getById(int id)` / `Future<int> create(PlaceDraft draft)` / `Future<void> update(int id, PlaceDraft draft)` / `Future<void> delete(int id)` / `Future<void> uploadImages(int placeId, List<File> images)`
 - Symmetric `TrailsRepository` for `/api/v1/paths`.
 - `PlaceDraft` = the create/update body matching `CreatePlaceBody` (PlaceName, Description, Lng, Lat, TypeId, SortofId, PeriodId, WikiLink, TopicLink). **The user id is no longer sent — the backend derives it from the token.**
@@ -495,7 +518,7 @@ try {
 - [x] **Step 1:** `profile.dart`: sign-out → `await AuthService.signOut(); await SessionStore.clear();` then `Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const InternetChecker()), (r) => false);`
 - [x] **Step 2:** `editProfile.dart`: `_resetPassword` calls `AuthService.resetPassword(email)` and shows the confirmation toast **without** clearing the session or navigating away.
 - [x] **Step 3:** `mainPage.dart`: remove `PopScope(canPop: false)`; Android back should background the app normally from home.
-- [x] **Step 4:** Manual check on emulator (sign out → back button does not resurrect the session; back on home exits). Commit: `fix: sign-out clears stack, reset password keeps session, restore back button` *(commit done; the emulator pass itself is still pending — fold it into the Phase 6.5 device pass)*
+- [x] **Step 4:** Manual check on emulator (sign out → back button does not resurrect the session; back on home exits). Commit: `fix: sign-out clears stack, reset password keeps session, restore back button` _(commit done; the emulator pass itself is still pending — fold it into the Phase 6.5 device pass)_
 
 ### Task 2.5: Async-state discipline in screens (H7, H9, H15)
 
@@ -551,7 +574,7 @@ and a `FutureBuilder(future: _startup, ...)` in build. Move the `welcomePageDisp
 
 ## Design direction (decided, not optional)
 
-- **Identity:** the app is a field companion for finding and documenting Polish places of memory. The web app is the archive; mobile is the terrain. So: the map is not a view *in* the app — it **is** the app.
+- **Identity:** the app is a field companion for finding and documenting Polish places of memory. The web app is the archive; mobile is the terrain. So: the map is not a view _in_ the app — it **is** the app.
 - **Palette (exact web parity + map accents):**
   - `primary` #0891B2 (cyan-600), `onPrimary` #FFFFFF, pressed/containers #0E7490 / #CFFAFE
   - light: `surface` #FFFFFF, `surfaceContainer` #F1F5F9, `outlineVariant` #E2E8F0, `onSurface` #0F172A
@@ -566,6 +589,7 @@ and a `FutureBuilder(future: _startup, ...)` in build. Move the `welcomePageDisp
 ### Task 3.1: Token file + Material 3 theme
 
 **Files:**
+
 - Create: `lib/theme/app_colors.dart`, `lib/theme/app_theme.dart`
 - Delete: `lib/Theme/colors.dart`, `lib/Theme/theme.dart` (keep `themeProvider.dart`, moved to `lib/theme/theme_provider.dart` with a `ThemeMode` API: system/light/dark persisted in prefs)
 - Test: `test/WidgetTests/theme_test.dart`
@@ -691,23 +715,25 @@ final darkTheme = _build(Brightness.dark);
 
 - [x] **Step 2:** Update `ThemeProvider` to expose `ThemeMode themeMode` (persisted, defaults to `ThemeMode.system`) and update `MaterialApp` in `lib/main.dart`: `theme: lightTheme, darkTheme: darkTheme, themeMode: provider.themeMode`. Grep-fix every `colorScheme.scrim` (was abused as "brand cyan") → `colorScheme.primary`, every `colorScheme.onBackground` → `colorScheme.onSurface`, `colorScheme.onPrimary`-as-card-color → `surfaceContainerHighest`.
 - [x] **Step 3:** Theme test: builds both themes, asserts `lightTheme.colorScheme.primary == const Color(0xFF0891B2)` and dark surface `0xFF171717`.
-- [x] **Step 4:** App runs in light + dark; screenshot both. Commit: `feat(ui): web-parity design tokens and Material 3 theme` *(committed; light/dark screenshot pass deferred to the Phase 6.5 device pass — no Android emulator/device available in this session)*
+- [x] **Step 4:** App runs in light + dark; screenshot both. Commit: `feat(ui): web-parity design tokens and Material 3 theme` _(committed; light/dark screenshot pass deferred to the Phase 6.5 device pass — no Android emulator/device available in this session)_
 
 ### Task 3.2: Map style & markers to match the brand
 
 **Files:**
+
 - Modify: `lib/assets/map_styles/light_map_style.json`, `dark_map_style.json`
 - Create: `lib/assets/markers/` new pin set (SVG-derived PNGs @2x/@3x): `place_pin.png` (cyan teardrop, white memorial-flame glyph), `place_pin_selected.png` (larger, `#0E7490`), `user_dot.png` (cyan dot, white ring, soft halo)
 - Create: `lib/map/marker_factory.dart`
 
-- [x] **Step 1:** Regenerate styles from Google's styling wizard: light = desaturated slate base (`#F1F5F9` land, `#CBD5E1` water tint), POI icons off, road labels minimal; dark = `#171717` base, `#262626` roads, POI off. Both must keep the map quiet so cyan pins are the loudest element. *(hand-authored JSON, same effect)*
-- [x] **Step 2:** `MarkerFactory.load(BuildContext)` decodes each asset **once** (cache in a static; today `home.dart:115-130` re-decodes the PNG on every GPS tick) using `BitmapDescriptor.asset(const ImageConfiguration(devicePixelRatio: 3), path)`. *(signature is `load()` without context — rootBundle default avoids inherited-widget lookups from initState)*
+- [x] **Step 1:** Regenerate styles from Google's styling wizard: light = desaturated slate base (`#F1F5F9` land, `#CBD5E1` water tint), POI icons off, road labels minimal; dark = `#171717` base, `#262626` roads, POI off. Both must keep the map quiet so cyan pins are the loudest element. _(hand-authored JSON, same effect)_
+- [x] **Step 2:** `MarkerFactory.load(BuildContext)` decodes each asset **once** (cache in a static; today `home.dart:115-130` re-decodes the PNG on every GPS tick) using `BitmapDescriptor.asset(const ImageConfiguration(devicePixelRatio: 3), path)`. _(signature is `load()` without context — rootBundle default avoids inherited-widget lookups from initState)_
 - [x] **Step 3:** Replace usages in home/record pages; user marker updates by rebuilding the one `Marker` with the cached icon (fixes the `_markers.union` stale-marker bug at `home.dart:119`).
-- [x] **Step 4:** Visual check on device, light + dark. Commit: `feat(ui): branded map styles and cached marker set` *(committed; device visual check folded into the Phase 6.5 pass — marker PNGs verified by rendered inspection)*
+- [x] **Step 4:** Visual check on device, light + dark. Commit: `feat(ui): branded map styles and cached marker set` _(committed; device visual check folded into the Phase 6.5 pass — marker PNGs verified by rendered inspection)_
 
 ### Task 3.3: The MapShell — map covers everything
 
 **Files:**
+
 - Create: `lib/map/map_shell.dart` (replaces `lib/mainPage.dart`'s role as home), `lib/map/map_top_bar.dart`, `lib/map/map_fab_column.dart`, `lib/map/memory_sheet.dart`
 - Modify: `lib/main.dart` / `internetChecker.dart` routing to land on `MapShell`
 - Delete: `lib/AppNavigation/addingButton.dart`, `lib/MainPageWidgets/previewPlace.dart`, `lib/MainPageWidgets/prewiewTrail.dart` (superseded)
@@ -737,9 +763,9 @@ Layout (both orientations):
 - [x] **Step 1:** Build `MapShell` as a `Stack`: `GoogleMap` (full bleed, `myLocationButtonEnabled:false`, `zoomControlsEnabled:false`, style per theme) + `SafeArea(child: MapTopBar(...))` + `MapFabColumn` + conditional `MemorySheet`. State: `_places`, `_trails`, `_selected` (sealed: `SelectedPlace`/`SelectedTrail`/none), loaded via repositories with the Phase 2 error/retry pattern (errors surface as a floating retry chip under the top bar, map stays usable).
 - [x] **Step 2:** `MapTopBar`: pill `Container` (radius 28, `surface.withOpacity(.92)`, hairline `outlineVariant` border) with app glyph, a **search field** filtering loaded places by name (zooms to result on tap — this is a new capability the web app has and mobile lacked), and a `CircleAvatar` (user initial, or person icon for guests) → pushes `Profile`/`SignInOrSignUpPage`.
 - [x] **Step 3:** `MapFabColumn`: small FABs `locate` + `theme`, and the primary cyan FAB `＋` — tap opens a bottom sheet with two actions: "Add place here" (→ `PlaceForm`) and "Record a trail" (→ `TrailRecordPage`); hidden for guests (tap shows sign-in prompt sheet instead).
-- [x] **Step 4:** `MemorySheet`: `DraggableScrollableSheet` with snap sizes `[.25, .55, .95]`; peek shows title + period chip + distance-from-me; half adds image carousel (Flutter `CarouselView`) + description preview + "Open in Google Maps"; full is the complete details (subsumes `placeDetails.dart` content for map-opened objects). On open: `_mapController.animateCamera` so the pin sits in the top 40 % of the screen; marker swaps to `place_pin_selected`. *(carousel = existing `SliderWithDots` PageView; content renders progressively rather than gating per snap size)*
+- [x] **Step 4:** `MemorySheet`: `DraggableScrollableSheet` with snap sizes `[.25, .55, .95]`; peek shows title + period chip + distance-from-me; half adds image carousel (Flutter `CarouselView`) + description preview + "Open in Google Maps"; full is the complete details (subsumes `placeDetails.dart` content for map-opened objects). On open: `_mapController.animateCamera` so the pin sits in the top 40 % of the screen; marker swaps to `place_pin_selected`. _(carousel = existing `SliderWithDots` PageView; content renders progressively rather than gating per snap size)_
 - [x] **Step 5:** Widget tests: map shell renders top bar + FABs; selecting a stub place shows the sheet at peek; guests see no add-FAB. (`GoogleMap` needs a platform view stub in tests — wrap the map in an injectable builder so tests substitute a `SizedBox`.)
-- [x] **Step 6:** Run on device; screenshot light/dark, peek/half/full. Commit: `feat(ui): full-screen MapShell with floating controls and Memory Sheet` *(committed; device screenshots folded into the Phase 6.5 pass)*
+- [x] **Step 6:** Run on device; screenshot light/dark, peek/half/full. Commit: `feat(ui): full-screen MapShell with floating controls and Memory Sheet` _(committed; device screenshots folded into the Phase 6.5 pass)_
 
 ---
 
@@ -749,28 +775,28 @@ Layout (both orientations):
 
 ### Task 4.1: Auth screens (`signIn.dart`, `signUp.dart`, `forgotPasswordPage.dart`, `signInOrSignUpPage.dart`, `welcomePage.dart`, `infoAfterSignUpPage.dart`)
 
-- [x] Compact logo (120 px) on `surfaceContainer` header band; form card on `surface`; live validation (`autovalidateMode: AutovalidateMode.onUserInteraction`) replacing validate-on-submit-only; the Google button becomes a full-width outlined button "Continue with Google" (Cognito federated); welcome page gets the map as a blurred hero image with the value proposition in one sentence. *(hero = stylized SVG-authored map_hero.png)*
-- [x] Password strength requirements rendered as a live checklist under the field (min 8, upper, lower, digit, symbol — matching `signUp.dart:118` regex, but as individual checks so users see *which* rule fails).
-- [x] Update `test/WidgetTests/hide_password_test.dart`, `sign_up_switch_button_test.dart`. Commit. *(switch-button test kept green unchanged; hide_password rewritten for the eye-icon suffix + PasswordRules parity tests)*
+- [x] Compact logo (120 px) on `surfaceContainer` header band; form card on `surface`; live validation (`autovalidateMode: AutovalidateMode.onUserInteraction`) replacing validate-on-submit-only; the Google button becomes a full-width outlined button "Continue with Google" (Cognito federated); welcome page gets the map as a blurred hero image with the value proposition in one sentence. _(hero = stylized SVG-authored map_hero.png)_
+- [x] Password strength requirements rendered as a live checklist under the field (min 8, upper, lower, digit, symbol — matching `signUp.dart:118` regex, but as individual checks so users see _which_ rule fails).
+- [x] Update `test/WidgetTests/hide_password_test.dart`, `sign_up_switch_button_test.dart`. Commit. _(switch-button test kept green unchanged; hide_password rewritten for the eye-icon suffix + PasswordRules parity tests)_
 
 ### Task 4.2: Place & trail forms (`place_form.dart`, `placeEditForm.dart`, `offlinePlaceForm.dart`, `trailForm.dart`, `trailEditForm.dart`)
 
-- [x] One shared `lib/forms/place_form_fields.dart` (name, type/sortof/period dropdowns fed by `CatalogRepository`, description, links, image picker grid) used by all five screens — today they are five near-copies (~1,850 lines → target ≤ 600). *(landed at 690 for the five screens + 393 shared; also migrated both edit forms off the dead Django endpoints onto the repositories)*
+- [x] One shared `lib/forms/place_form_fields.dart` (name, type/sortof/period dropdowns fed by `CatalogRepository`, description, links, image picker grid) used by all five screens — today they are five near-copies (~1,850 lines → target ≤ 600). _(landed at 690 for the five screens + 393 shared; also migrated both edit forms off the dead Django endpoints onto the repositories)_
 - [x] Image picking: 3-slot grid of 96 px rounded thumbnails with an add tile and per-image remove; replaces `FormPictureSlider`+`ImageInput`.
 - [x] Submit: busy overlay + repository + upload progress; on partial image-upload failure keep the form open with a "retry images" state (place already created — do **not** duplicate it on retry).
-- [x] The location header shows a 120 px static mini-map snapshot of the chosen position (non-interactive `GoogleMap` with `liteModeEnabled: true` on Android) instead of raw lat/lng text. Commit per screen group. *(offline form intentionally skips the mini-map — no tiles offline; single commit for the group)*
+- [x] The location header shows a 120 px static mini-map snapshot of the chosen position (non-interactive `GoogleMap` with `liteModeEnabled: true` on Android) instead of raw lat/lng text. Commit per screen group. _(offline form intentionally skips the mini-map — no tiles offline; single commit for the group)_
 
 ### Task 4.3: My Places / My Trails (`myPlaces.dart`, `myTrails.dart`, box widgets)
 
-- [x] Card list on `surfaceContainer` with leading 56 px thumbnail (first image), title, period chip, verification badge; swipe actions kept (flutter_slidable 4.x API) but destructive delete gets a confirm dialog; empty states get an illustration + "Add your first place" CTA that deep-links to the add flow. *(CTA pops back to the MapShell + FAB; deletes migrated onto the repositories; user id now from /users/me)*
+- [x] Card list on `surfaceContainer` with leading 56 px thumbnail (first image), title, period chip, verification badge; swipe actions kept (flutter_slidable 4.x API) but destructive delete gets a confirm dialog; empty states get an illustration + "Add your first place" CTA that deep-links to the add flow. _(CTA pops back to the MapShell + FAB; deletes migrated onto the repositories; user id now from /users/me)_
 - [x] Pull-to-refresh (`RefreshIndicator`). Commit.
 
 ### Task 4.4: Details, profile, contact, offline (`placeDetails.dart`, `trailDetails.dart`, `profile.dart`, `editProfile.dart`, `contactUsForm.dart`, `offlinePage.dart`, `offlinePlaceAddingPage.dart`, `offlineWidgets/`)
 
-- [x] `placeDetails`/`trailDetails` become thin wrappers rendering the **same content widget as MemorySheet full state** (single source of truth for details UI). *(lib/map/memory_detail_content.dart)*
+- [x] `placeDetails`/`trailDetails` become thin wrappers rendering the **same content widget as MemorySheet full state** (single source of truth for details UI). _(lib/map/memory_detail_content.dart)_
 - [x] Profile: header card (avatar initial, username, email) + settings list tiles (language picker — currently missing UI despite 4 locales!, theme mode, edit profile, my places/trails, contact, sign out in red). Add the language picker: `context.setLocale(...)` bottom sheet.
-- [x] Offline pages: same visual system; the offline place list reuses the Task 4.3 card. Offline banner (`MaterialBanner`) appears on MapShell when `connectivity_plus` stream reports offline, instead of trapping the user on a separate page while the app is already open. *(banner also triggers a data reload when connectivity returns)*
-- [x] Delete now-unused `lib/formWidgets/`, `lib/ProfileWidgets/`, `lib/SignInAndSignUpWidgets/` leftovers; `grep -rn "Colors.grey\|scrim" lib/` returns nothing. Update remaining widget tests. Commit. *(contact form also gained the proper email field promised in the Phase 2 notes; RecordMenu restyled)*
+- [x] Offline pages: same visual system; the offline place list reuses the Task 4.3 card. Offline banner (`MaterialBanner`) appears on MapShell when `connectivity_plus` stream reports offline, instead of trapping the user on a separate page while the app is already open. _(banner also triggers a data reload when connectivity returns)_
+- [x] Delete now-unused `lib/formWidgets/`, `lib/ProfileWidgets/`, `lib/SignInAndSignUpWidgets/` leftovers; `grep -rn "Colors.grey\|scrim" lib/` returns nothing. Update remaining widget tests. Commit. _(contact form also gained the proper email field promised in the Phase 2 notes; RecordMenu restyled)_
 
 ---
 
@@ -779,19 +805,22 @@ Layout (both orientations):
 **Outcome:** no plaintext secrets or tokens, correct platform privacy declarations, HTTPS everywhere.
 
 ### Task 5.1: Transport & token security sweep
-- [x] Verify prod config uses `https://` only; add a debug-only assertion in `ApiClient` rejecting non-HTTPS when `AppConfig.isProd`. *(assertion + testable `isBaseUrlAllowed` helper; prod.json.example already https-only)*
-- [x] Confirm no `usesCleartextTraffic` flag is added anywhere; Android network security config stays default (cleartext blocked). *(grep clean across android/ and ios/)*
-- [x] `grep -rn "SharedPreferences" lib/` → no token/session reads remain outside `SessionStore`. *(remaining uses are catalogs, offline queue, theme mode, welcome flag — all non-sensitive)*
-- [ ] Rotate the Google Maps API keys (the old ones lived in committed config on dev machines) and restrict them: Android key by package name `pl.memoryplaces.mobile` + SHA-1, iOS key by bundle id. *(OWNER ACTION, Google Cloud console — documented in README "Configuration"; no key was ever committed to this repo's history; Android SHA-1 restriction waits for the Task 6.4 upload keystore)*
+
+- [x] Verify prod config uses `https://` only; add a debug-only assertion in `ApiClient` rejecting non-HTTPS when `AppConfig.isProd`. _(assertion + testable `isBaseUrlAllowed` helper; prod.json.example already https-only)_
+- [x] Confirm no `usesCleartextTraffic` flag is added anywhere; Android network security config stays default (cleartext blocked). _(grep clean across android/ and ios/)_
+- [x] `grep -rn "SharedPreferences" lib/` → no token/session reads remain outside `SessionStore`. _(remaining uses are catalogs, offline queue, theme mode, welcome flag — all non-sensitive)_
+- [ ] Rotate the Google Maps API keys (the old ones lived in committed config on dev machines) and restrict them: Android key by package name `pl.memoryplaces.mobile` + SHA-1, iOS key by bundle id. _(OWNER ACTION, Google Cloud console — documented in README "Configuration"; no key was ever committed to this repo's history; Android SHA-1 restriction waits for the Task 6.4 upload keystore)_
 
 ### Task 5.2: iOS privacy compliance
+
 - [x] Create `ios/Runner/PrivacyInfo.xcprivacy` declaring: location (app functionality), photos (user content), UserDefaults API category `CA92.1`, file-timestamp `C617.1` (required-reason APIs pulled in by plugins).
-- [x] Replace deprecated `NSLocationAlwaysUsageDescription`; keep only `NSLocationWhenInUseUsageDescription`, `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` — each rewritten to say *why* ("Your location shows nearby places of memory and records trails you walk."), localized via `ios/Runner/{en,pl,de,ru}.lproj/InfoPlist.strings`. *(also dropped `NSLocationAlwaysAndWhenInUse` + unused `NSMicrophoneUsageDescription`; swapped the dead google_sign_in URL scheme for the `memoryplaces` Cognito callback scheme; pbxproj wired by hand — variant group + knownRegions — and verified present in a built Runner.app)*
+- [x] Replace deprecated `NSLocationAlwaysUsageDescription`; keep only `NSLocationWhenInUseUsageDescription`, `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` — each rewritten to say _why_ ("Your location shows nearby places of memory and records trails you walk."), localized via `ios/Runner/{en,pl,de,ru}.lproj/InfoPlist.strings`. _(also dropped `NSLocationAlwaysAndWhenInUse` + unused `NSMicrophoneUsageDescription`; swapped the dead google_sign_in URL scheme for the `memoryplaces` Cognito callback scheme; pbxproj wired by hand — variant group + knownRegions — and verified present in a built Runner.app)_
 
 ### Task 5.3: Input & content safety
-- [x] URL fields (`wiki_link`, `topic_link`): validate scheme ∈ {http, https} before save and before `launchUrl` (currently any URI launches — `tel:`, `javascript:` etc. from server data); launch with `LaunchMode.externalApplication`. *(shared `lib/shared/safe_url.dart` `parseSafeHttpUrl` used by the form validator and `MemoryDetailContent._openLink`; unit + widget tested)*
-- [x] Text inputs: max lengths server-parity (name 255 / description 1000 already partially done); trim before submit. *(already satisfied by the Phase 4 forms — verified by grep; passwords intentionally untrimmed)*
-- [x] Image uploads: cap at 3 files ≤ 10 MB each client-side with a clear error toast. *(3-image cap existed in `ImagePickerGrid`; added the 10 MB per-file check + `image_too_large` toast; new locale keys `invalid_link`/`image_too_large` ×4)*
+
+- [x] URL fields (`wiki_link`, `topic_link`): validate scheme ∈ {http, https} before save and before `launchUrl` (currently any URI launches — `tel:`, `javascript:` etc. from server data); launch with `LaunchMode.externalApplication`. _(shared `lib/shared/safe_url.dart` `parseSafeHttpUrl` used by the form validator and `MemoryDetailContent._openLink`; unit + widget tested)_
+- [x] Text inputs: max lengths server-parity (name 255 / description 1000 already partially done); trim before submit. _(already satisfied by the Phase 4 forms — verified by grep; passwords intentionally untrimmed)_
+- [x] Image uploads: cap at 3 files ≤ 10 MB each client-side with a clear error toast. _(3-image cap existed in `ImagePickerGrid`; added the 10 MB per-file check + `image_too_large` toast; new locale keys `invalid_link`/`image_too_large` ×4)_
 
 ---
 
@@ -800,29 +829,34 @@ Layout (both orientations):
 **Outcome:** observable, tested, signed, CI-verified, store-submittable.
 
 ### Task 6.1: Crash reporting & logging
-- [x] Add `sentry_flutter: ^9.0.0`; wrap `main()` in `SentryFlutter.init` (DSN via `--dart-define`, disabled when not `isProd`); breadcrumbs from `ApiClient` (method, path, status — never bodies or tokens). *(resolved 9.23.0; `AppConfig.isCrashReportingEnabled` = `isProd && SENTRY_DSN non-empty`; breadcrumb sink injectable + unit-tested to never carry the token)*
-- [x] Replace stray `print`/silent catches with a tiny `log.dart` (`dart:developer log`) — `grep -rn "print(" lib/` → 0. *(codebase was already print-free; the five comment-only catches are deliberate documented fallbacks; main.dart's `debugPrint` → `logError` in `lib/services/log.dart`)*
+
+- [x] Add `sentry_flutter: ^9.0.0`; wrap `main()` in `SentryFlutter.init` (DSN via `--dart-define`, disabled when not `isProd`); breadcrumbs from `ApiClient` (method, path, status — never bodies or tokens). _(resolved 9.23.0; `AppConfig.isCrashReportingEnabled` = `isProd && SENTRY_DSN non-empty`; breadcrumb sink injectable + unit-tested to never carry the token)_
+- [x] Replace stray `print`/silent catches with a tiny `log.dart` (`dart:developer log`) — `grep -rn "print(" lib/` → 0. _(codebase was already print-free; the five comment-only catches are deliberate documented fallbacks; main.dart's `debugPrint` → `logError` in `lib/services/log.dart`)_
 
 ### Task 6.2: Test suite to green + coverage of the new core
-- [x] Fix/rewrite the existing tests in `test/` and `integration_test/` against the new screens (they currently target the old UI). *(the four stale live-backend integration tests deleted; `test/` was already rewritten during Phases 1–5)*
-- [x] Minimum bar: unit tests for `ApiClient`, `SessionStore`, repositories, `trail_math`, `OfflineSyncService`; widget tests for MapShell selection flow, auth error flow, form validation; one happy-path integration test (sign in → map → open place → sheet full). *(added `catalog_repository_test`; `integration_test/happy_path_test.dart` fakes the network in-process with MockClient and seeds the session into SessionStore — swap the seeding for real `AuthService.signIn` once the Cognito pool exists; verified green on the iPhone 15 Pro simulator)*
-- [x] `flutter test` green; record commands in README. *(79 tests green; README "Tests" section replaces the stale flutter_config commands)*
+
+- [x] Fix/rewrite the existing tests in `test/` and `integration_test/` against the new screens (they currently target the old UI). _(the four stale live-backend integration tests deleted; `test/` was already rewritten during Phases 1–5)_
+- [x] Minimum bar: unit tests for `ApiClient`, `SessionStore`, repositories, `trail_math`, `OfflineSyncService`; widget tests for MapShell selection flow, auth error flow, form validation; one happy-path integration test (sign in → map → open place → sheet full). _(added `catalog_repository_test`; `integration_test/happy_path_test.dart` fakes the network in-process with MockClient and seeds the session into SessionStore — swap the seeding for real `AuthService.signIn` once the Cognito pool exists; verified green on the iPhone 15 Pro simulator)_
+- [x] `flutter test` green; record commands in README. _(79 tests green; README "Tests" section replaces the stale flutter_config commands)_
 
 ### Task 6.3: CI
-- [x] Create `.github/workflows/ci.yml`: on PR/push → `flutter pub get`, `flutter analyze --fatal-warnings`, `flutter test`, `flutter build apk --debug --dart-define-from-file=env/dev.json`. Cache pub + gradle. *(two jobs — analyze+test, then the APK build; Flutter pinned to 3.38.4 with SDK/pub caching via subosito/flutter-action, gradle cache via setup-java; Maps key falls back to the committed `local.defaults.properties`; will run for real on this phase's PR)*
+
+- [x] Create `.github/workflows/ci.yml`: on PR/push → `flutter pub get`, `flutter analyze --fatal-warnings`, `flutter test`, `flutter build apk --debug --dart-define-from-file=env/dev.json`. Cache pub + gradle. _(two jobs — analyze+test, then the APK build; Flutter pinned to 3.38.4 with SDK/pub caching via subosito/flutter-action, gradle cache via setup-java; Maps key falls back to the committed `local.defaults.properties`; will run for real on this phase's PR)_
 
 ### Task 6.4: Release signing & store packaging
-- [x] Generate a fresh upload keystore **outside the repo**; `android/key.properties` (git-ignored) + standard `signingConfigs.release` block reading it; `buildTypes.release { signingConfig signingConfigs.release; minifyEnabled true; shrinkResources true }` with `proguard-rules.pro` keeping `com.google.android.gms.maps.**`. *(keystore at `~/keystores/memoryplaces-upload.jks`, creds in git-ignored `android/key.properties` — OWNER: back both up in a password manager; builds fall back to debug signing when key.properties is absent so CI keeps working)*
-- [x] `flutter build appbundle --release --dart-define-from-file=env/prod.json` succeeds; `flutter build ipa` with the team's certs. *(AAB builds minified+shrunk and verifies as signed by the upload key; `env/prod.json` created locally with placeholder https host — OWNER: fill real values; `flutter build ipa` is an OWNER ACTION — needs Apple team certs)*
-- [x] Version bump flow documented: `version: 1.0.0+2` etc. *(README "Release builds")*
-- [x] Store checklist: app icons regenerated (`flutter_launcher_icons` — verify the 1024 px master has no alpha for iOS), splash screens, screenshots (map light/dark, sheet, record), privacy policy URL (must exist — coordinate with web team), Play Data Safety form (location: collected, not shared; photos: user-provided content), App Store privacy nutrition labels matching `PrivacyInfo.xcprivacy`. *(icons regenerated from a 1024 px master with `remove_alpha_ios`; the per-release owner checklist — screenshots, privacy policy URL, Data Safety form, privacy labels — is recorded in README "Release builds")*
+
+- [x] Generate a fresh upload keystore **outside the repo**; `android/key.properties` (git-ignored) + standard `signingConfigs.release` block reading it; `buildTypes.release { signingConfig signingConfigs.release; minifyEnabled true; shrinkResources true }` with `proguard-rules.pro` keeping `com.google.android.gms.maps.**`. _(keystore at `~/keystores/memoryplaces-upload.jks`, creds in git-ignored `android/key.properties` — OWNER: back both up in a password manager; builds fall back to debug signing when key.properties is absent so CI keeps working)_
+- [x] `flutter build appbundle --release --dart-define-from-file=env/prod.json` succeeds; `flutter build ipa` with the team's certs. _(AAB builds minified+shrunk and verifies as signed by the upload key; `env/prod.json` created locally with placeholder https host — OWNER: fill real values; `flutter build ipa` is an OWNER ACTION — needs Apple team certs)_
+- [x] Version bump flow documented: `version: 1.0.0+2` etc. _(README "Release builds")_
+- [x] Store checklist: app icons regenerated (`flutter_launcher_icons` — verify the 1024 px master has no alpha for iOS), splash screens, screenshots (map light/dark, sheet, record), privacy policy URL (must exist — coordinate with web team), Play Data Safety form (location: collected, not shared; photos: user-provided content), App Store privacy nutrition labels matching `PrivacyInfo.xcprivacy`. _(icons regenerated from a 1024 px master with `remove_alpha_ios`; the per-release owner checklist — screenshots, privacy policy URL, Data Safety form, privacy labels — is recorded in README "Release builds")_
 
 ### Task 6.5: Final verification gate (superpowers:verification-before-completion)
+
 - [x] `flutter analyze --fatal-warnings` → clean
-- [x] `flutter test` → all green *(79 tests; plus the happy-path integration test green on the iPhone 15 Pro simulator)*
-- [ ] Release build installed on a physical Android device: full pass through sign-up → add place with photos → record trail → offline add → resync → sign out. *(OWNER ACTION — no Android device available to the agent; sign-up leg also needs the Cognito pool deployed)*
-- [ ] Same pass on iOS (TestFlight build). *(OWNER ACTION — needs Apple team certs)*
-- [ ] Dark + light screenshots reviewed against the web app side by side. *(OWNER ACTION — needs a device with a real Maps key; the committed key placeholders render blank tiles)*
+- [x] `flutter test` → all green _(79 tests; plus the happy-path integration test green on the iPhone 15 Pro simulator)_
+- [ ] Release build installed on a physical Android device: full pass through sign-up → add place with photos → record trail → offline add → resync → sign out. _(OWNER ACTION — no Android device available to the agent; sign-up leg also needs the Cognito pool deployed)_
+- [ ] Same pass on iOS (TestFlight build). _(OWNER ACTION — needs Apple team certs)_
+- [ ] Dark + light screenshots reviewed against the web app side by side. _(OWNER ACTION — needs a device with a real Maps key; the committed key placeholders render blank tiles)_
 
 ---
 
