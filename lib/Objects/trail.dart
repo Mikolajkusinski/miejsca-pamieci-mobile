@@ -1,6 +1,7 @@
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/moderation.dart';
+import 'package:memo_places_mobile/Objects/remote_image.dart';
 
 class Trail {
   final int id;
@@ -17,7 +18,7 @@ class Trail {
   final String topicLink;
   final String wikiLink;
   final Moderation moderation;
-  List<String>? images;
+  final List<RemoteImage> images;
 
   Trail({
     required this.id,
@@ -34,7 +35,7 @@ class Trail {
     this.periodCategory,
     this.topicLink = '',
     this.wikiLink = '',
-    this.images,
+    this.images = const [],
   });
 
   /// Parses the .NET PathDetailDto. Coordinates arrive as a JSON array of
@@ -46,7 +47,6 @@ class Trail {
   }) {
     final typeId = (json['typeId'] as num).toInt();
     final periodId = (json['periodId'] as num).toInt();
-    final images = json['images'] as List?;
 
     return Trail(
       id: (json['id'] as num).toInt(),
@@ -68,12 +68,10 @@ class Trail {
       topicLink: json['topicLink'] as String? ?? '',
       wikiLink: json['wikiLink'] as String? ?? '',
       moderation: Moderation.fromJson(json),
-      images: images == null
-          ? null
-          : [
-              for (final image in images)
-                (image as Map<String, dynamic>)['url'] as String,
-            ],
+      images: [
+        for (final image in json['images'] as List? ?? const [])
+          RemoteImage.fromJson(image as Map<String, dynamic>),
+      ],
     );
   }
 }

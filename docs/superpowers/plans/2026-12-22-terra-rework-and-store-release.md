@@ -56,11 +56,11 @@
 
 ## Stage 3: Adding and account
 
-- [ ] Mockups: add bar, forms, recording, my objects, settings.
-- [ ] Place anywhere on the map; forms in the web app's sections.
-- [ ] Trail recording: pause, recovery after the app is closed, recording with the screen off.
-- [ ] My places and trails with status and rejection reason; edit and resubmit.
-- [ ] Profile, language, theme, font size, FAQ, contact.
+- [x] Mockups: add bar, forms, recording, my objects, settings.
+- [x] Place anywhere on the map; forms in the web app's sections.
+- [x] Trail recording: pause, recovery after the app is closed, recording with the screen off.
+- [x] My places and trails with status and rejection reason; edit and resubmit.
+- [x] Profile, language, theme, font size, FAQ, contact.
 
 ## Stage 4: Forum
 

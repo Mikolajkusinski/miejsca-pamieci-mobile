@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:memo_places_mobile/Objects/user.dart';
 import 'package:memo_places_mobile/map/map_shell.dart';
+import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
@@ -152,6 +153,9 @@ http.Response _json(Object body) => http.Response(jsonEncode(body), 200,
 
 Future<http.Response> _router(http.Request request) async {
   final path = request.url.path;
+  if (path == '/api/v1/users/me') {
+    return _json({'id': 3, 'username': 'Explorer'});
+  }
   if (path == '/api/v1/places') return _json(_placeList);
   if (path == '/api/v1/places/12') return _json(_placeDetail);
   if (path == '/api/v1/paths') return _json(_trailList);
@@ -190,6 +194,9 @@ void main() {
             Provider<SessionStore>.value(value: sessionStore),
             Provider<AuthService>(create: (_) => StubAuthService()),
             Provider<ApiClient>.value(value: api),
+            Provider<AccountRepository>(
+                create: (context) =>
+                    AccountRepository(context.read<ApiClient>())),
             Provider<CatalogRepository>(
                 create: (context) =>
                     CatalogRepository(context.read<ApiClient>())),

@@ -1,33 +1,56 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:memo_places_mobile/forms/location_preview.dart';
+import 'package:memo_places_mobile/Objects/place.dart';
+import 'package:memo_places_mobile/forms/location_field.dart';
+import 'package:memo_places_mobile/forms/memory_form_page.dart';
 import 'package:memo_places_mobile/forms/place_form_fields.dart';
-import 'package:memo_places_mobile/internet_checker.dart';
-import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
-import 'package:memo_places_mobile/shared/busy_overlay.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
 
+/// Adds a place or changes an existing one. Closes with the id of the place.
 class PlaceForm extends StatefulWidget {
-  const PlaceForm(this.position, {super.key});
   final LatLng position;
+
+  /// Null for a new place.
+  final Place? place;
+
+  const PlaceForm(this.position, {super.key}) : place = null;
+
+  PlaceForm.edit(Place this.place, {super.key})
+    : position = LatLng(place.lat, place.lng);
 
   @override
   State<PlaceForm> createState() => _PlaceFormState();
 }
 
 class _PlaceFormState extends State<PlaceForm> {
-  final _formKey = GlobalKey<FormState>();
   final _data = PlaceFormData();
+  late LatLng _position = widget.position;
 
-  /// Set once the place is created; a later submit only retries the
-  /// remaining image uploads instead of duplicating the place.
-  int? _createdPlaceId;
-  int _uploadedImages = 0;
+  /// Set as soon as the entry exists on the server, so saving again after a
+  /// failed photo changes it instead of adding another one.
+  late int? _id = widget.place?.id;
+
+  @override
+  void initState() {
+    super.initState();
+    final place = widget.place;
+    if (place == null) return;
+    _data.prefill(
+      name: place.placeName,
+      description: place.description,
+      wikiLink: place.wikiLink,
+      topicLink: place.topicLink,
+      typeId: place.type,
+      sortofId: place.sortof,
+      periodId: place.period,
+      images: place.images,
+    );
+  }
 
   @override
   void dispose() {
@@ -35,82 +58,51 @@ class _PlaceFormState extends State<PlaceForm> {
     super.dispose();
   }
 
-  PlaceDraft _draft() => PlaceDraft(
-        placeName: _data.name,
-        description: _data.description,
-        lng: widget.position.longitude,
-        lat: widget.position.latitude,
-        typeId: _data.typeId!,
-        sortofId: _data.sortofId!,
-        periodId: _data.periodId!,
-        wikiLink: _data.wikiLinkOrNull,
-        topicLink: _data.topicLinkOrNull,
-      );
-
-  Future<void> _submit() async {
-    if (_createdPlaceId == null && !_formKey.currentState!.validate()) return;
+  Future<int> _save() async {
     final repository = context.read<PlacesRepository>();
-
-    try {
-      await runWithBusyOverlay(context, () async {
-        _createdPlaceId ??= await repository.create(_draft());
-        // Upload one by one so a retry resumes where the failure happened.
-        while (_uploadedImages < _data.images.length) {
-          await repository.uploadImages(
-              _createdPlaceId!, [_data.images[_uploadedImages]]);
-          _uploadedImages++;
-        }
-      });
-      if (!mounted) return;
-      showSuccessToast(LocaleKeys.place_added_succes.tr());
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const InternetChecker()),
-      );
-    } on ApiException catch (error) {
-      if (_createdPlaceId != null) {
-        showErrorToast(LocaleKeys.images_upload_failed.tr());
-      } else {
-        showErrorToast(error.message);
-      }
-      if (mounted) setState(() {});
+    final draft = PlaceDraft(
+      placeName: _data.name,
+      description: _data.description,
+      lng: _position.longitude,
+      lat: _position.latitude,
+      typeId: _data.typeId!,
+      sortofId: _data.sortofId!,
+      periodId: _data.periodId!,
+      wikiLink: _data.wikiLinkOrNull,
+      topicLink: _data.topicLinkOrNull,
+    );
+    var id = _id;
+    if (id == null) {
+      _id = id = await repository.create(draft);
+    } else {
+      await repository.update(id, draft);
     }
+    await sendPhotos(
+      _data,
+      delete: (imageId) => repository.deleteImage(id!, imageId),
+      uploadFirst: () => repository.uploadImages(id!, [_data.images.first]),
+    );
+    showSuccessToast(
+      widget.place == null
+          ? LocaleKeys.place_added_succes.tr()
+          : LocaleKeys.succes_place_edited.tr(),
+    );
+    return id;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final imagesPending = _createdPlaceId != null;
-    return Scaffold(
-      appBar: AppBar(title: Text(LocaleKeys.place_form.tr())),
-      body: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LocationPreview(position: widget.position),
-                const SizedBox(height: 16),
-                PlaceFormFields(
-                  data: _data,
-                  loadCatalogs: () => FormCatalogs.fromRepository(
-                      context.read<CatalogRepository>()),
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _submit,
-                  child: Text(imagesPending
-                      ? LocaleKeys.retry_images.tr()
-                      : LocaleKeys.save.tr()),
-                ),
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MemoryFormPage(
+    title: widget.place == null
+        ? LocaleKeys.add_place.tr()
+        : LocaleKeys.edit_place.tr(),
+    data: _data,
+    moderation: widget.place?.moderation,
+    loadCatalogs: () => FormCatalogs.fromRepository(context.read<CatalogRepository>()),
+    positionTitle: LocaleKeys.section_location.tr(),
+    position: LocationField(
+      position: _position,
+      onChanged: (position) => setState(() => _position = position),
+    ),
+    onSave: _save,
+  );
 }

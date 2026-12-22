@@ -65,5 +65,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(await ThemeProvider.loadSavedMode(), ThemeMode.dark);
     });
+
+    test('persists and restores the text size', () async {
+      SharedPreferences.setMockInitialValues({});
+      ThemeProvider().setTextSize(TextSize.bigger);
+      await Future<void>.delayed(Duration.zero);
+      expect(await ThemeProvider.loadSavedTextSize(), TextSize.bigger);
+    });
   });
 }

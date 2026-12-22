@@ -1,9 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:memo_places_mobile/Objects/user.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/contact_repository.dart';
 import 'package:memo_places_mobile/services/data_service.dart';
+import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/busy_overlay.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
@@ -24,12 +24,17 @@ class _ContactUsFormState extends State<ContactUsForm> {
 
   static final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
-  late final Future<User?> _userFuture = loadUserData().then((user) {
-    if (user != null && _emailController.text.isEmpty) {
-      _emailController.text = user.email;
-    }
-    return user;
-  });
+  @override
+  void initState() {
+    super.initState();
+    _fillEmail();
+  }
+
+  Future<void> _fillEmail() async {
+    final user = await loadUserData();
+    if (user == null || !mounted || _emailController.text.isNotEmpty) return;
+    _emailController.text = user.email;
+  }
 
   @override
   void dispose() {
@@ -60,83 +65,61 @@ class _ContactUsFormState extends State<ContactUsForm> {
     }
   }
 
+  String? _required(String? value) => (value == null || value.trim().isEmpty)
+      ? LocaleKeys.field_required.tr()
+      : null;
+
+  String? _validateEmail(String? value) =>
+      _required(value) ??
+      (_emailRegex.hasMatch(value!.trim())
+          ? null
+          : LocaleKeys.invalid_email.tr());
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(LocaleKeys.contact_us.tr())),
-      body: SafeArea(
-        bottom: false,
-        child: FutureBuilder<User?>(
-          future: _userFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        labelText: LocaleKeys.enter_email.tr(),
-                        prefixIcon: const Icon(Icons.email_outlined),
-                      ),
-                      validator: (value) {
-                        final email = value?.trim() ?? '';
-                        if (email.isEmpty) {
-                          return LocaleKeys.field_required.tr();
-                        }
-                        if (!_emailRegex.hasMatch(email)) {
-                          return LocaleKeys.invalid_email.tr();
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _titleController,
-                      maxLength: 50,
-                      decoration: InputDecoration(
-                        labelText: LocaleKeys.title.tr(),
-                        counterText: '',
-                      ),
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                              ? LocaleKeys.field_required.tr()
-                              : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _messageController,
-                      maxLines: 5,
-                      maxLength: 200,
-                      decoration: InputDecoration(
-                        labelText: LocaleKeys.message.tr(),
-                        hintText: LocaleKeys.enter_message.tr(),
-                      ),
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                              ? LocaleKeys.field_required.tr()
-                              : null,
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _sendMessage,
-                      child: Text(LocaleKeys.send_message.tr()),
-                    ),
-                  ],
-                ),
+  Widget build(BuildContext context) => AppPage.scroll(
+    title: LocaleKeys.contact_us.tr(),
+    action: FilledButton(
+      onPressed: _sendMessage,
+      child: Text(LocaleKeys.send.tr()),
+    ),
+    children: [
+      Form(
+        key: _formKey,
+        child: Column(
+          spacing: 14,
+          children: [
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: LocaleKeys.your_email.tr()),
+              validator: _validateEmail,
+            ),
+            TextFormField(
+              controller: _titleController,
+              maxLength: 64,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: LocaleKeys.title.tr(),
+                counterText: '',
               ),
-            );
-          },
+              validator: _required,
+            ),
+            TextFormField(
+              controller: _messageController,
+              minLines: 4,
+              maxLines: 10,
+              maxLength: 360,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: LocaleKeys.message.tr(),
+                alignLabelWithHint: true,
+              ),
+              validator: _required,
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ],
+  );
 }

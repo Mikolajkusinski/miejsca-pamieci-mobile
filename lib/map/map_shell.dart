@@ -10,7 +10,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
+import 'package:memo_places_mobile/Objects/user.dart';
 import 'package:memo_places_mobile/contact_us_form.dart';
+import 'package:memo_places_mobile/faq_page.dart';
 import 'package:memo_places_mobile/map/clusters.dart';
 import 'package:memo_places_mobile/map/filters_sheet.dart';
 import 'package:memo_places_mobile/map/map_filters.dart';
@@ -20,11 +22,14 @@ import 'package:memo_places_mobile/map/map_projection.dart';
 import 'package:memo_places_mobile/map/map_selection.dart';
 import 'package:memo_places_mobile/map/marker_icons.dart';
 import 'package:memo_places_mobile/map/memory_sheet.dart';
+import 'package:memo_places_mobile/map/pick_place_page.dart';
+import 'package:memo_places_mobile/map/recovery_dialog.dart';
 import 'package:memo_places_mobile/map/search_results.dart';
 import 'package:memo_places_mobile/map/terra_map.dart';
 import 'package:memo_places_mobile/map/welcome_card.dart';
 import 'package:memo_places_mobile/place_form.dart';
 import 'package:memo_places_mobile/profile.dart';
+import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/app_language.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
@@ -34,11 +39,14 @@ import 'package:memo_places_mobile/services/log.dart';
 import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
+import 'package:memo_places_mobile/services/trail_recording.dart';
 import 'package:memo_places_mobile/services/trails_repository.dart';
 import 'package:memo_places_mobile/shared/glass.dart';
 import 'package:memo_places_mobile/shared/sync_toast.dart';
 import 'package:memo_places_mobile/sign_in_or_sign_up_page.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
+import 'package:memo_places_mobile/toasts.dart';
+import 'package:memo_places_mobile/trail_form.dart';
 import 'package:memo_places_mobile/trail_record_page.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +56,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// surface (search, profile, details) is an overlay or sheet on top of it.
 class MapShell extends StatefulWidget {
   final LocationService locationService;
+  final RecordingStore recordingStore;
 
   /// First launch: an introduction covers the map.
   final bool showWelcome;
@@ -58,6 +67,7 @@ class MapShell extends StatefulWidget {
   const MapShell({
     super.key,
     this.locationService = const LocationService(),
+    this.recordingStore = const RecordingStore(),
     this.showWelcome = false,
     this.mapOverride,
   });
@@ -105,7 +115,7 @@ class _MapShellState extends State<MapShell> {
   void initState() {
     super.initState();
     _searchController.addListener(() => setState(() {}));
-    _loadSession();
+    _startSession();
     // The system permission dialog would cover the introduction.
     if (!_welcome) _resolveLocation();
     _loadMapData();
@@ -152,13 +162,38 @@ class _MapShellState extends State<MapShell> {
     super.dispose();
   }
 
+  Future<void> _startSession() async {
+    await _loadSession();
+    if (!mounted || _session == null) return;
+    _syncCatalogData();
+    _syncOfflinePlaces();
+    // The server can answer late, when the user is already recording again.
+    if (_welcome || ModalRoute.of(context)?.isCurrent == false) return;
+    _offerRecovery();
+  }
+
   Future<void> _loadSession() async {
-    final session = await context.read<SessionStore>().load();
+    final store = context.read<SessionStore>();
+    final accounts = context.read<AccountRepository>();
+    final session = await store.load();
     if (!mounted) return;
     setState(() => _session = session);
-    if (session != null) {
-      _syncCatalogData();
-      _syncOfflinePlaces();
+    if (session == null) return;
+    try {
+      // The stored user can outlive the sign-in, e.g. after a reinstall on an
+      // iPhone. The server knows, and also has the current name.
+      final account = await accounts.me();
+      final user = session.user;
+      if (account.username.isEmpty || account.username == user.username) return;
+      final renamed = Session(
+        user: User(id: user.id, username: account.username, email: user.email),
+      );
+      await store.save(renamed);
+      if (mounted) setState(() => _session = renamed);
+    } on ApiException catch (error) {
+      if (error.statusCode != 401) return;
+      showInfoToast(error.message);
+      if (mounted) setState(() => _session = null);
     }
   }
 
@@ -236,16 +271,21 @@ class _MapShellState extends State<MapShell> {
         _position = LatLng(result.position.latitude, result.position.longitude);
       }
     });
-    if (result is LocationOk) {
-      _positionSubscription ??= widget.locationService.positionStream().listen((
-        position,
-      ) {
+    if (result is LocationOk) _followPosition();
+  }
+
+  void _followPosition() {
+    _positionSubscription ??= widget.locationService.positionStream().listen(
+      (position) {
         if (!mounted) return;
         setState(() {
           _position = LatLng(position.latitude, position.longitude);
         });
-      });
-    }
+      },
+      // Location switched off meanwhile: the dot stays where it was.
+      onError: (Object error) =>
+          logError('Position stream failed', error: error, name: 'map'),
+    );
   }
 
   Future<void> _locate() async {
@@ -473,15 +513,108 @@ class _MapShellState extends State<MapShell> {
     setState(() => _menu = _menu == menu ? null : menu);
   }
 
-  void _open(Widget page) {
+  Future<T?> _open<T>(Widget page) {
     setState(() => _menu = null);
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    return Navigator.push<T>(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  void _openAccount() =>
-      _open(_session != null ? const Profile() : const SignInOrSingUpPage());
+  /// Shows what changed on another screen, and one entry when asked to.
+  Future<void> _reload([MapSelection? Function()? select]) async {
+    if (!mounted) return;
+    await _loadMapData();
+    final selection = select?.call();
+    if (mounted && selection != null) _select(selection, zoomIn: true);
+  }
+
+  Future<void> _openAccount() async {
+    final session = _session;
+    if (session == null) {
+      await _open<void>(const SignInOrSingUpPage());
+      return;
+    }
+    final selection = await _open<MapSelection>(Profile(session.user));
+    if (!mounted) return;
+    _loadSession();
+    await _reload(() => selection);
+  }
 
   void _add() => _session == null ? _openAccount() : _toggleMenu(_Menu.add);
+
+  Future<void> _addPlace() async {
+    final position = _position;
+    final camera = _camera.zoom >= pointZoom || position == null
+        ? _camera
+        : CameraPosition(target: position, zoom: pickZoom);
+    final picked = await _open<LatLng>(
+      PickPlacePage(
+        initialCamera: camera,
+        userPosition: position,
+        locationService: widget.locationService,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final id = await _open<int>(PlaceForm(picked));
+    if (id == null) return;
+    await _reload(() {
+      final added = _places.where((place) => place.id == id).firstOrNull;
+      return added == null ? null : SelectedPlace(added);
+    });
+  }
+
+  Future<void> _showTrail(int? id) async {
+    if (id == null) return;
+    await _reload(() {
+      final added = _trails.where((trail) => trail.id == id).firstOrNull;
+      return added == null ? null : SelectedTrail(added);
+    });
+  }
+
+  Future<void> _recordTrail([TrailRecording? unfinished]) async {
+    final owner = _session!.user.email;
+    if (unfinished == null && await _offerRecovery()) return;
+    if (!mounted) return;
+    // The location plugin has one stream at a time; the recorder needs its own.
+    final following = _positionSubscription;
+    _positionSubscription = null;
+    await following?.cancel();
+    if (!mounted) return;
+    final id = await _open<int>(
+      TrailRecordPage(
+        owner: owner,
+        startLocation: _position,
+        unfinished: unfinished,
+        locationService: widget.locationService,
+        store: widget.recordingStore,
+      ),
+    );
+    if (!mounted) return;
+    if (following != null) _followPosition();
+    await _showTrail(id);
+  }
+
+  /// Asks what to do with a recording the user didn't finish. Returns true when
+  /// there was one.
+  Future<bool> _offerRecovery() async {
+    final recording = await widget.recordingStore.load(_session!.user.email);
+    if (recording == null || !mounted) return false;
+    setState(() => _menu = null);
+    final choice = await showRecoveryDialog(context, recording);
+    switch (choice) {
+      case Recovery.resume:
+        if (mounted) await _recordTrail(recording);
+      case Recovery.finish:
+        if (!mounted) break;
+        final id = await _open<int>(TrailForm(recording));
+        if (id == null) break;
+        recording.delete();
+        await _showTrail(id);
+      case Recovery.discard:
+        recording.delete();
+      case null:
+        break;
+    }
+    return true;
+  }
 
   Future<void> _closeWelcome() async {
     setState(() => _welcome = false);
@@ -740,7 +873,8 @@ class _MapShellState extends State<MapShell> {
                   alignment: Alignment.topCenter,
                   child: SettingsMenu(
                     onLanguage: (locale) => changeAppLanguage(context, locale),
-                    onContact: () => _open(const ContactUsForm()),
+                    onFaq: () => _open<void>(const FaqPage()),
+                    onContact: () => _open<void>(const ContactUsForm()),
                   ),
                 ),
               ),
@@ -751,10 +885,8 @@ class _MapShellState extends State<MapShell> {
                 bottom: bottom + actionBottom + AddPill.height + 8,
                 child: Center(
                   child: AddMenu(
-                    onPlace: () =>
-                        _open(PlaceForm(_position ?? _camera.target)),
-                    onTrail: () =>
-                        _open(TrailRecordPage(startLocation: _position)),
+                    onPlace: _addPlace,
+                    onTrail: _recordTrail,
                   ),
                 ),
               ),

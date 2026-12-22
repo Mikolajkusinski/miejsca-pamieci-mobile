@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/Objects/category.dart';
-import 'package:memo_places_mobile/forms/image_picker_grid.dart';
-import 'package:memo_places_mobile/services/api_exception.dart';
+import 'package:memo_places_mobile/Objects/remote_image.dart';
+import 'package:memo_places_mobile/forms/photos_field.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
+import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/safe_url.dart';
+import 'package:memo_places_mobile/theme/app_theme.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 
 /// Category lookups a form needs, already sorted by display order.
@@ -16,14 +18,16 @@ class FormCatalogs {
   final List<Category> periods;
 
   FormCatalogs({
-    required this.types,
-    required this.periods,
-    this.sortofs = const [],
-  }) {
-    types.sort((a, b) => a.order.compareTo(b.order));
-    sortofs.sort((a, b) => a.order.compareTo(b.order));
-    periods.sort((a, b) => a.order.compareTo(b.order));
-  }
+    required List<Category> types,
+    required List<Category> periods,
+    List<Category> sortofs = const [],
+  }) : types = _sorted(types),
+       sortofs = _sorted(sortofs),
+       periods = _sorted(periods);
+
+  // A copy: the given list can be shared or unmodifiable.
+  static List<Category> _sorted(List<Category> items) =>
+      [...items]..sort((a, b) => a.order.compareTo(b.order));
 
   static Future<FormCatalogs> fromRepository(CatalogRepository catalog,
       {bool withSortofs = true}) async {
@@ -45,6 +49,12 @@ class PlaceFormData {
   int? typeId;
   int? sortofId;
   int? periodId;
+
+  /// Photos on the server, and those of them to delete on save.
+  final List<RemoteImage> storedImages = [];
+  final List<RemoteImage> removedImages = [];
+
+  /// Photos picked now, still to be sent.
   final List<File> images = [];
 
   String get name => nameController.text.trim();
@@ -67,6 +77,7 @@ class PlaceFormData {
     int? typeId,
     int? sortofId,
     int? periodId,
+    List<RemoteImage> images = const [],
   }) {
     nameController.text = name;
     descriptionController.text = description;
@@ -75,6 +86,9 @@ class PlaceFormData {
     this.typeId = typeId;
     this.sortofId = sortofId;
     this.periodId = periodId;
+    storedImages
+      ..clear()
+      ..addAll(images);
   }
 
   void dispose() {
@@ -85,23 +99,32 @@ class PlaceFormData {
   }
 }
 
-/// The one form body shared by every place/trail create & edit screen:
-/// name, category dropdowns, image grid, description and link fields.
-/// Wrap it in a `Form` and lay out the submit button in the screen.
+/// The one form body shared by every place and trail form, in the web app's
+/// sections. Wrap it in a `Form`; the save button belongs to the screen.
 class PlaceFormFields extends StatefulWidget {
+  /// Backend limit.
+  static const maxName = 64;
+
+  /// Same as in the web app; the backend has no limit.
+  static const maxDescription = 2000;
+
   final PlaceFormData data;
   final Future<FormCatalogs> Function() loadCatalogs;
+
+  /// Where the place or trail is.
+  final String positionTitle;
+  final Widget position;
   final bool showSortof;
   final bool showLinks;
-  final bool showImagePicker;
 
   const PlaceFormFields({
     super.key,
     required this.data,
     required this.loadCatalogs,
+    required this.positionTitle,
+    required this.position,
     this.showSortof = true,
     this.showLinks = true,
-    this.showImagePicker = true,
   });
 
   @override
@@ -109,24 +132,12 @@ class PlaceFormFields extends StatefulWidget {
 }
 
 class _PlaceFormFieldsState extends State<PlaceFormFields> {
-  static final _nameRegex =
-      RegExp(r'^[\u0000-\uFFFF\-()_:. ]+$', unicode: true);
-
   late Future<FormCatalogs> _catalogs = widget.loadCatalogs();
 
-  String? _requiredValidator(String? value) =>
-      (value == null || value.trim().isEmpty)
-          ? LocaleKeys.field_required.tr()
-          : null;
-
-  String? _nameValidator(String? value) {
-    final required = _requiredValidator(value);
-    if (required != null) return required;
-    if (!_nameRegex.hasMatch(value!.trim())) {
-      return LocaleKeys.invalid_name.tr();
-    }
-    return null;
-  }
+  String? _required(Object? value) =>
+      value == null || (value is String && value.trim().isEmpty)
+      ? LocaleKeys.field_required.tr()
+      : null;
 
   /// Links are optional, but a filled-in link must be a plain http(s) URL.
   String? _linkValidator(String? value) {
@@ -141,25 +152,11 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
       future: _catalogs,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          final error = snapshot.error;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  error is ApiException
-                      ? error.message
-                      : LocaleKeys.alert_error.tr(),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              TextButton(
-                onPressed: () => setState(() {
-                  _catalogs = widget.loadCatalogs();
-                }),
-                child: Text(LocaleKeys.refresh.tr()),
-              ),
-            ],
+          return LoadError(
+            error: snapshot.error,
+            onRetry: () => setState(() {
+              _catalogs = widget.loadCatalogs();
+            }),
           );
         }
         final catalogs = snapshot.data;
@@ -174,97 +171,170 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
     );
   }
 
+  Widget _withTip(Widget field, String tip) => Row(
+    children: [
+      Expanded(child: field),
+      Tooltip(
+        message: tip,
+        triggerMode: TooltipTriggerMode.tap,
+        showDuration: const Duration(seconds: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(12),
+        child: SizedBox.square(
+          dimension: minTarget,
+          child: Icon(
+            Icons.info_outline,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _category({
+    required String label,
+    required String tip,
+    required List<Category> options,
+    required int? value,
+    required ValueChanged<int?> onChanged,
+  }) {
+    final language = Localizations.localeOf(context).languageCode;
+    return _withTip(
+      DropdownButtonFormField<int>(
+        isExpanded: true,
+        style: Theme.of(context).textTheme.bodyLarge,
+        icon: const Icon(Icons.expand_more),
+        // A category deleted in the panel meanwhile must be chosen again.
+        initialValue: options.any((option) => option.id == value)
+            ? value
+            : null,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: LocaleKeys.choose.tr(),
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+        ),
+        validator: _required,
+        onChanged: onChanged,
+        items: [
+          for (final option in options)
+            DropdownMenuItem(
+              value: option.id,
+              child: Text(
+                option.label(language),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      ),
+      tip,
+    );
+  }
+
+  Widget _section(String title, List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium!.copyWith(fontSize: 15),
+          ),
+        ),
+        for (final child in children) ...[const SizedBox(height: 12), child],
+      ],
+    ),
+  );
+
   Widget _fields(FormCatalogs catalogs) {
     final data = widget.data;
-    final language = Localizations.localeOf(context).languageCode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextFormField(
-          controller: data.nameController,
-          maxLength: 255,
-          decoration: InputDecoration(
-            labelText: LocaleKeys.name.tr(),
-            counterText: '',
-          ),
-          validator: _nameValidator,
-        ),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<int>(
-          isExpanded: true,
-          initialValue: data.typeId,
-          decoration: InputDecoration(labelText: LocaleKeys.select_type.tr()),
-          validator: (value) =>
-              value == null ? LocaleKeys.pls_select_type.tr() : null,
-          onChanged: (value) => data.typeId = value,
-          items: [
-            for (final type in catalogs.types)
-              DropdownMenuItem(value: type.id, child: Text(type.label(language))),
-          ],
-        ),
-        if (widget.showSortof) ...[
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            isExpanded: true,
-            initialValue: data.sortofId,
-            decoration:
-                InputDecoration(labelText: LocaleKeys.select_sortof.tr()),
-            validator: (value) =>
-                value == null ? LocaleKeys.pls_select_sortof.tr() : null,
-            onChanged: (value) => data.sortofId = value,
-            items: [
-              for (final sortof in catalogs.sortofs)
-                DropdownMenuItem(
-                    value: sortof.id, child: Text(sortof.label(language))),
-            ],
-          ),
-        ],
-        const SizedBox(height: 16),
-        DropdownButtonFormField<int>(
-          isExpanded: true,
-          initialValue: data.periodId,
-          decoration:
-              InputDecoration(labelText: LocaleKeys.select_period.tr()),
-          validator: (value) =>
-              value == null ? LocaleKeys.pls_select_period.tr() : null,
-          onChanged: (value) => data.periodId = value,
-          items: [
-            for (final period in catalogs.periods)
-              DropdownMenuItem(
-                  value: period.id, child: Text(period.label(language))),
-          ],
-        ),
-        if (widget.showImagePicker) ...[
-          const SizedBox(height: 16),
-          ImagePickerGrid(
-            images: data.images,
-            onChanged: () => setState(() {}),
-          ),
-        ],
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: data.descriptionController,
-          maxLength: 1000,
-          maxLines: 5,
-          decoration: InputDecoration(labelText: LocaleKeys.description.tr()),
-          validator: _requiredValidator,
-        ),
-        if (widget.showLinks) ...[
-          const SizedBox(height: 16),
+        _section(LocaleKeys.section_basic.tr(), [
           TextFormField(
-            controller: data.wikiLinkController,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(labelText: LocaleKeys.wiki_link.tr()),
-            validator: _linkValidator,
+            controller: data.nameController,
+            maxLength: PlaceFormFields.maxName,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: LocaleKeys.name.tr(),
+              counterText: '',
+            ),
+            validator: _required,
           ),
-          const SizedBox(height: 16),
+        ]),
+        _section(widget.positionTitle, [widget.position]),
+        _section(LocaleKeys.section_details.tr(), [
+          _category(
+            label: LocaleKeys.filter_type.tr(),
+            tip: LocaleKeys.type_tip.tr(),
+            options: catalogs.types,
+            value: data.typeId,
+            onChanged: (value) => data.typeId = value,
+          ),
+          if (widget.showSortof)
+            _category(
+              label: LocaleKeys.filter_sortof.tr(),
+              tip: LocaleKeys.sortof_tip.tr(),
+              options: catalogs.sortofs,
+              value: data.sortofId,
+              onChanged: (value) => data.sortofId = value,
+            ),
+          _category(
+            label: LocaleKeys.filter_period.tr(),
+            tip: LocaleKeys.period_tip.tr(),
+            options: catalogs.periods,
+            value: data.periodId,
+            onChanged: (value) => data.periodId = value,
+          ),
           TextFormField(
-            controller: data.topicLinkController,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(labelText: LocaleKeys.topic_link.tr()),
-            validator: _linkValidator,
+            controller: data.descriptionController,
+            maxLength: PlaceFormFields.maxDescription,
+            minLines: 4,
+            maxLines: 12,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: LocaleKeys.description.tr(),
+              alignLabelWithHint: true,
+            ),
+            validator: _required,
           ),
-        ],
+        ]),
+        if (widget.showLinks)
+          _section(LocaleKeys.section_sources.tr(), [
+            TextFormField(
+              controller: data.wikiLinkController,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: LocaleKeys.wiki_link.tr()),
+              validator: _linkValidator,
+            ),
+            _withTip(
+              TextFormField(
+                controller: data.topicLinkController,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: LocaleKeys.topic_link.tr(),
+                ),
+                validator: _linkValidator,
+              ),
+              LocaleKeys.topic_link_tip.tr(),
+            ),
+          ]),
+        _section(LocaleKeys.section_photos.tr(), [
+          PhotosField(
+            stored: data.storedImages,
+            added: data.images,
+            onRemoveStored: (image) {
+              data.storedImages.remove(image);
+              data.removedImages.add(image);
+            },
+          ),
+        ]),
       ],
     );
   }

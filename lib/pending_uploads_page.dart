@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/offlineWidgets/offline_places_list.dart';
 import 'package:memo_places_mobile/services/offline_sync_service.dart';
+import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/busy_overlay.dart';
 import 'package:memo_places_mobile/shared/sync_toast.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
@@ -30,26 +31,12 @@ class _PendingUploadsPageState extends State<PendingUploadsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(LocaleKeys.pending_uploads.tr())),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: OfflinePlacesList(
-                  key: ValueKey(_version), owner: widget.owner),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: FilledButton(
-                onPressed: _sendNow,
-                child: Text(LocaleKeys.send_now.tr()),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppPage(
+    title: LocaleKeys.pending_uploads.tr(),
+    action: FilledButton(
+      onPressed: _sendNow,
+      child: Text(LocaleKeys.send_now.tr()),
+    ),
+    body: OfflinePlacesList(key: ValueKey(_version), owner: widget.owner),
+  );
 }

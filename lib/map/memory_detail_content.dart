@@ -2,13 +2,13 @@ import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/place.dart';
 import 'package:memo_places_mobile/Objects/trail.dart';
 import 'package:memo_places_mobile/map/photo_carousel.dart';
+import 'package:memo_places_mobile/services/trail_math.dart';
 import 'package:memo_places_mobile/shared/format.dart';
 import 'package:memo_places_mobile/shared/safe_url.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
@@ -55,7 +55,7 @@ class MemoryDetail {
     description: place.description,
     wikiLink: place.wikiLink,
     topicLink: place.topicLink,
-    images: place.images ?? const [],
+    images: [for (final image in place.images) image.url],
     creationDate: place.creationDate,
     points: [LatLng(place.lat, place.lng)],
   );
@@ -67,44 +67,26 @@ class MemoryDetail {
     description: trail.description,
     wikiLink: trail.wikiLink,
     topicLink: trail.topicLink,
-    images: trail.images ?? const [],
+    images: [for (final image in trail.images) image.url],
     creationDate: trail.creationDate,
     points: trail.coordinates,
     isTrail: true,
   );
 
-  double get lengthKm {
-    var meters = 0.0;
-    for (var i = 1; i < points.length; i++) {
-      meters += _metersBetween(points[i - 1], points[i]);
-    }
-    return meters / 1000;
-  }
-
   /// From [position] to the place, or to the closest point of the trail.
   double? kmFrom(LatLng? position) {
     if (position == null || points.isEmpty) return null;
     return points
-            .map((point) => _metersBetween(position, point))
+            .map((point) => metersBetween(position, point))
             .reduce(math.min) /
         1000;
   }
-
-  static double _metersBetween(LatLng a, LatLng b) =>
-      Geolocator.distanceBetween(
-        a.latitude,
-        a.longitude,
-        b.latitude,
-        b.longitude,
-      );
 }
 
-/// Single source of truth for the details UI — rendered by the Memory
-/// Sheet's expanded state and by the standalone details screens.
+/// The details of a place or trail in the Memory Sheet.
 class MemoryDetailContent extends StatelessWidget {
   final MemoryDetail detail;
 
-  /// Shown above the details where no app bar carries the name.
   final String? title;
   final LatLng? userPosition;
 
@@ -275,7 +257,7 @@ class MemoryDetailContent extends StatelessWidget {
                       child: Text(
                         LocaleKeys.trail_length.tr(
                           namedArgs: {
-                            'distance': formatKm(context, detail.lengthKm),
+                            'distance': formatKm(context, lengthKm(detail.points)),
                           },
                         ),
                         style: textTheme.titleSmall,

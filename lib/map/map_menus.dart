@@ -8,14 +8,16 @@ import 'package:provider/provider.dart';
 
 const _radius = BorderRadius.all(Radius.circular(16));
 
-/// Theme, language and contact, for guests too.
+/// Theme, language, text size, help and contact, for guests too.
 class SettingsMenu extends StatelessWidget {
   final ValueChanged<Locale> onLanguage;
+  final VoidCallback onFaq;
   final VoidCallback onContact;
 
   const SettingsMenu({
     super.key,
     required this.onLanguage,
+    required this.onFaq,
     required this.onContact,
   });
 
@@ -80,7 +82,30 @@ class SettingsMenu extends StatelessWidget {
                   (value: code, child: Text(code.toUpperCase()), label: name),
               ],
             ),
+            const SizedBox(height: 14),
+            heading(LocaleKeys.text_size.tr()),
+            Segmented<TextSize>(
+              selected: themes.textSize,
+              onChanged: themes.setTextSize,
+              segments: [
+                for (final (size, label) in const [
+                  (TextSize.base, 'A'),
+                  (TextSize.big, 'A+'),
+                  (TextSize.bigger, 'A++'),
+                ])
+                  (
+                    value: size,
+                    child: Text(
+                      label,
+                      // Shows its own size whatever is chosen now.
+                      textScaler: TextScaler.linear(size.scale),
+                    ),
+                    label: label,
+                  ),
+              ],
+            ),
             const Divider(height: 20),
+            _MenuRow(text: LocaleKeys.faq.tr(), onTap: onFaq),
             _MenuRow(text: LocaleKeys.contact_us.tr(), onTap: onContact),
           ],
         ),

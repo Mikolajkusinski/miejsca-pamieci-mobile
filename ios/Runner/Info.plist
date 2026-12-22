@@ -67,6 +67,10 @@
 	<string>Your location shows nearby places of memory on the map and records the trail you walk.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Your photo library lets you attach existing photos to a place of memory.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIFileSharingEnabled</key>

@@ -107,10 +107,6 @@ class PlacesRepository {
     return uploaded;
   }
 
-  Future<List<String>> fetchImageUrls(int placeId) async {
-    final json = (await _api.get('/api/v1/places/$placeId/images/')) as List;
-    return [
-      for (final image in json) (image as Map<String, dynamic>)['url'] as String
-    ];
-  }
+  Future<void> deleteImage(int placeId, int imageId) =>
+      _api.delete('/api/v1/places/$placeId/images/$imageId');
 }

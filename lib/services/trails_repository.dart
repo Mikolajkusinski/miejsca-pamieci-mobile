@@ -99,10 +99,6 @@ class TrailsRepository {
     return uploaded;
   }
 
-  Future<List<String>> fetchImageUrls(int trailId) async {
-    final json = (await _api.get('/api/v1/paths/$trailId/images/')) as List;
-    return [
-      for (final image in json) (image as Map<String, dynamic>)['url'] as String
-    ];
-  }
+  Future<void> deleteImage(int trailId, int imageId) =>
+      _api.delete('/api/v1/paths/$trailId/images/$imageId');
 }

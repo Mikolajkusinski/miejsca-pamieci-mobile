@@ -6,8 +6,9 @@ What it does today:
 
 - map of places and trails in the web app's colours, with clusters, filters, search and details
 - adding, editing and deleting your own places, with up to three photos
-- recording a trail with GPS
-- saving places without a connection and sending them later (Profile → Waiting to be sent)
+- recording a trail with GPS, also with the screen off; an unfinished recording survives closing the app
+- own places and trails with the moderators' verdicts, to correct and send again
+- saving places without a connection and sending them later (Account → Waiting to be sent)
 - account: sign-up and password reset with an e-mail code, light and dark theme, four languages (pl, en, de, ru)
 
 What comes next, the forum included, is in [`docs/superpowers/plans/2026-12-22-terra-rework-and-store-release.md`](docs/superpowers/plans/2026-12-22-terra-rework-and-store-release.md).

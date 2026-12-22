@@ -1,4 +1,21 @@
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+double metersBetween(LatLng a, LatLng b) => Geolocator.distanceBetween(
+  a.latitude,
+  a.longitude,
+  b.latitude,
+  b.longitude,
+);
+
+/// Length of a finished route.
+double lengthKm(List<LatLng> points) {
+  var meters = 0.0;
+  for (var i = 1; i < points.length; i++) {
+    meters += metersBetween(points[i - 1], points[i]);
+  }
+  return meters / 1000;
+}
 
 /// Accumulates recorded-trail distance while rejecting GPS noise:
 /// low-accuracy fixes and physically implausible jumps are ignored instead
