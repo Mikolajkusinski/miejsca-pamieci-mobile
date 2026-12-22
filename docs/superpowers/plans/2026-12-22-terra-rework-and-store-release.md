@@ -42,8 +42,8 @@
 - [x] Offline queue: failed photos are kept and retried without creating the place twice; entries the API rejects stay visible with the reason instead of retrying forever; entries belong to the user who added them.
 - [x] Android target API 36; iOS bundle id `pl.memoryplaces.mobile`; name "Miejsca Pamięci" on both.
 - [x] Dependency updates that fit the current Flutter version.
-- [x] Remove `api_constants`, `custom_exception`, `google_sign_in`, unused translations; new README. (Desktop and web platform folders: ask the product owner first.)
-- [ ] Checked against the local API with a real account.
+- [x] Remove `api_constants`, `custom_exception`, `google_sign_in`, unused translations; new README. Desktop and web platform folders removed.
+- [x] Checked against the local API with a real account.
 
 ## Stage 2: Terra style and map
 
@@ -83,6 +83,7 @@
 
 ## Owner actions
 
-- [ ] Google Maps keys: Android restricted by package `pl.memoryplaces.mobile` and SHA-1, iOS by bundle id `pl.memoryplaces.mobile`.
+- [x] Map IDs for Android and iOS (for the Terra map styles).
+- [ ] Google Maps API keys (`AIza...`; not the same as map IDs): Android restricted by package `pl.memoryplaces.mobile` and SHA-1, iOS by bundle id `pl.memoryplaces.mobile`.
 - [ ] Open Apple Developer and Google Play organization accounts for the foundation, early: verifying an organization takes time.
 - [ ] Before stage 6: public API over HTTPS (backend audit phases 4 and 5, VPS).
