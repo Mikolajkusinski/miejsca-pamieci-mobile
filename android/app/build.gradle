@@ -53,7 +53,7 @@ android {
     defaultConfig {
         applicationId "pl.memoryplaces.mobile"
         minSdkVersion flutter.minSdkVersion
-        targetSdkVersion 35
+        targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
@@ -86,10 +86,6 @@ android {
 
 flutter {
     source '../..'
-}
-
-dependencies {
-    implementation 'com.google.android.gms:play-services-auth:20.4.1'
 }
 
 secrets {
