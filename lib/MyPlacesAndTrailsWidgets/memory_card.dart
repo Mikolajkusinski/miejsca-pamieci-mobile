@@ -65,7 +65,7 @@ class MemoryCard extends StatelessWidget {
         error ?? (moderation.isRejected ? moderation.reasonLabel : null);
     final (icon, color) = switch (moderation.status) {
       _ when problem != null => (Icons.error_outline, scheme.error),
-      ModerationStatus.verified => (Icons.verified, AppColors.success),
+      ModerationStatus.verified => (Icons.verified, TerraColors.of(context).success),
       _ => (Icons.pending_outlined, scheme.onSurfaceVariant),
     };
     return Card(
@@ -108,7 +108,7 @@ class MemoryCard extends StatelessWidget {
                           child: Text(
                             periodLabel!,
                             style: textTheme.bodySmall!
-                                .copyWith(color: Colors.white),
+                                .copyWith(color: scheme.onPrimary),
                           ),
                         ),
                       ),

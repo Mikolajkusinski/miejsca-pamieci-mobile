@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:memo_places_mobile/shared/app_logo.dart';
 
 /// Compact logo band shown at the top of every auth screen.
 class AuthHeader extends StatelessWidget {
@@ -15,11 +16,8 @@ class AuthHeader extends StatelessWidget {
         borderRadius:
             const BorderRadius.vertical(bottom: Radius.circular(24)),
       ),
-      child: Center(
-        child: Image.asset(
-          'lib/assets/images/logo_memory_places.png',
-          width: 120,
-        ),
+      child: const Center(
+        child: AppLogo(height: 110),
       ),
     );
   }

@@ -28,7 +28,6 @@ dependencies:
   easy_localization: ^3.0.8
   provider: ^6.1.0
   path_provider: ^2.1.5
-  google_fonts: ^6.3.0              # Manrope display face (Phase 3)
   wakelock_plus: ^1.5.2
   path: ^1.9.1
   sentry_flutter: ^9.0.0
@@ -51,10 +50,14 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "lib/assets/images/app_logo.png"
+  image_path: "lib/assets/launcher/icon.png"
+  image_path_ios_dark_transparent: "lib/assets/launcher/icon_ios_dark.png"
+  adaptive_icon_background: "#F4F1DE"
+  adaptive_icon_foreground: "lib/assets/launcher/icon_foreground.png"
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: "lib/assets/launcher/icon_foreground.png"
   # App Store rejects alpha in the 1024 px marketing icon.
   remove_alpha_ios: true
-  background_color_ios: "#FFFFFF"
 
 flutter:
   generate: true
@@ -64,7 +67,14 @@ flutter:
     - lib/assets/translations/
     - lib/assets/images/
     - lib/assets/map_styles/
-    - lib/assets/markers/
-    # Bundled Manrope so google_fonts never fetches at runtime (offline-safe,
-    # deterministic in tests). File hashes match google_fonts' expectations.
-    - google_fonts/
+
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: lib/assets/fonts/Manrope-Regular.ttf
+        - asset: lib/assets/fonts/Manrope-Medium.ttf
+          weight: 500
+        - asset: lib/assets/fonts/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: lib/assets/fonts/Manrope-Bold.ttf
+          weight: 700

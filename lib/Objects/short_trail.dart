@@ -6,8 +6,6 @@ class ShortTrail {
   final String trailName;
   final String creationDate;
 
-  /// Empty for list results — the .NET PathListDto carries no coordinates;
-  /// they arrive with the detail fetch.
   final List<LatLng> coordinates;
   final int user;
   final String username;
@@ -37,6 +35,11 @@ class ShortTrail {
       type: (json['typeId'] as num).toInt(),
       period: (json['periodId'] as num).toInt(),
       moderation: Moderation.fromJson(json),
+      coordinates: [
+        for (final point in json['coordinates'] as List? ?? const [])
+          LatLng((point['lat'] as num).toDouble(),
+              (point['lng'] as num).toDouble()),
+      ],
     );
   }
 }

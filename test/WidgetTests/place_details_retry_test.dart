@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/place.dart';
 import 'package:memo_places_mobile/place_details.dart';
@@ -60,6 +61,9 @@ class FlakyPlacesRepository extends PlacesRepository {
 }
 
 void main() {
+  // The app's localization delegates do this.
+  setUpAll(initializeDateFormatting);
+
   testWidgets('shows error with retry, then content after successful retry',
       (tester) async {
     final repo = FlakyPlacesRepository(failures: 1);

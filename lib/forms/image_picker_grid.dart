@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:memo_places_mobile/theme/app_colors.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:path/path.dart' as p;
@@ -79,11 +80,11 @@ class ImagePickerGrid extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
+                      color: AppColors.ink.withValues(alpha: 0.55),
                       shape: BoxShape.circle,
                     ),
                     child:
-                        const Icon(Icons.close, size: 16, color: Colors.white),
+                        const Icon(Icons.close, size: 16, color: AppColors.cream),
                   ),
                 ),
               ),

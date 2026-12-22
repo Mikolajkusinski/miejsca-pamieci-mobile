@@ -103,6 +103,22 @@ const _placeList = [
   },
 ];
 
+const _trailList = [
+  {
+    'id': 5,
+    'userId': 3,
+    'pathName': 'Szlak fortów',
+    'typeId': 2,
+    'periodId': 6,
+    'verified': true,
+    'creationDate': '2024-05-12',
+    'coordinates': [
+      {'lng': 16.86, 'lat': 52.41},
+      {'lng': 16.90, 'lat': 52.40},
+    ],
+  },
+];
+
 const _placeDetail = {
   'id': 12,
   'userId': 3,
@@ -138,7 +154,7 @@ Future<http.Response> _router(http.Request request) async {
   final path = request.url.path;
   if (path == '/api/v1/places') return _json(_placeList);
   if (path == '/api/v1/places/12') return _json(_placeDetail);
-  if (path == '/api/v1/paths') return _json(const []);
+  if (path == '/api/v1/paths') return _json(_trailList);
   if (path == '/api/v1/types') return _json(_types);
   if (path == '/api/v1/sortofs') return _json(_sortofs);
   if (path == '/api/v1/periods') return _json(_periods);
@@ -218,10 +234,11 @@ void main() {
     await tester.tap(find.text('Fort VII').last);
     await tester.pump(const Duration(seconds: 2));
 
-    // Memory sheet opened at peek: title + distance away.
+    // The sheet shows the name and the distance from the user.
     expect(find.text('Fort VII'), findsOneWidget);
+    expect(find.textContaining('km'), findsOneWidget);
 
-    // Expand to full and confirm the complete details render.
+    // Drag it up and confirm the complete details render.
     await tester.drag(find.text('Fort VII'), const Offset(0, -500));
     await tester.pump(const Duration(seconds: 1));
 

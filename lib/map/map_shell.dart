@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -9,24 +10,35 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
-import 'package:memo_places_mobile/map/map_fab_column.dart';
+import 'package:memo_places_mobile/contact_us_form.dart';
+import 'package:memo_places_mobile/map/clusters.dart';
+import 'package:memo_places_mobile/map/filters_sheet.dart';
+import 'package:memo_places_mobile/map/map_filters.dart';
+import 'package:memo_places_mobile/map/map_islands.dart';
+import 'package:memo_places_mobile/map/map_menus.dart';
+import 'package:memo_places_mobile/map/map_projection.dart';
 import 'package:memo_places_mobile/map/map_selection.dart';
-import 'package:memo_places_mobile/map/map_top_bar.dart';
-import 'package:memo_places_mobile/map/marker_factory.dart';
+import 'package:memo_places_mobile/map/marker_icons.dart';
 import 'package:memo_places_mobile/map/memory_sheet.dart';
+import 'package:memo_places_mobile/map/search_results.dart';
+import 'package:memo_places_mobile/map/terra_map.dart';
+import 'package:memo_places_mobile/map/welcome_card.dart';
 import 'package:memo_places_mobile/place_form.dart';
 import 'package:memo_places_mobile/profile.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
+import 'package:memo_places_mobile/services/app_language.dart';
+import 'package:memo_places_mobile/services/catalog_repository.dart';
 import 'package:memo_places_mobile/services/data_service.dart';
 import 'package:memo_places_mobile/services/location_service.dart';
+import 'package:memo_places_mobile/services/log.dart';
 import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
 import 'package:memo_places_mobile/services/trails_repository.dart';
+import 'package:memo_places_mobile/shared/glass.dart';
 import 'package:memo_places_mobile/shared/sync_toast.dart';
 import 'package:memo_places_mobile/sign_in_or_sign_up_page.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
-import 'package:memo_places_mobile/theme/theme_provider.dart';
 import 'package:memo_places_mobile/trail_record_page.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
@@ -37,41 +49,54 @@ import 'package:shared_preferences/shared_preferences.dart';
 class MapShell extends StatefulWidget {
   final LocationService locationService;
 
+  /// First launch: an introduction covers the map.
+  final bool showWelcome;
+
   /// Tests substitute the platform-view map with a plain widget.
   final Widget? mapOverride;
 
-  const MapShell(
-      {super.key,
-      this.locationService = const LocationService(),
-      this.mapOverride});
+  const MapShell({
+    super.key,
+    this.locationService = const LocationService(),
+    this.showWelcome = false,
+    this.mapOverride,
+  });
 
   @override
   State<MapShell> createState() => _MapShellState();
 }
 
-class _MapShellState extends State<MapShell> {
-  /// Map centre when the user's location is unavailable: Poland.
-  static const _fallbackPosition = LatLng(52.06, 19.48);
+enum _Menu { settings, add }
 
+class _MapShellState extends State<MapShell> {
   GoogleMapController? _mapController;
-  String? _mapStyleString;
-  late final ThemeProvider _themeProvider;
+  CameraPosition _camera = const CameraPosition(
+    target: defaultCenter,
+    zoom: defaultZoom,
+  );
 
   Session? _session;
   List<ShortPlace> _places = [];
-  Map<int, ShortTrail> _trails = {};
-  Map<int, List<LatLng>> _trailCoordinates = {};
+  List<ShortTrail> _trails = [];
+  Catalogs _catalogs = const Catalogs();
+  MapFilters _filters = const MapFilters();
   MapSelection? _selection;
   bool _loadFailed = false;
-  bool _markersReady = false;
 
-  LatLng _position = _fallbackPosition;
-  bool _hasLocation = false;
+  late bool _welcome = widget.showWelcome;
+  _Menu? _menu;
+
+  MarkerIcons? _icons;
+  Set<Marker> _placeMarkers = {};
+  int _markersVersion = 0;
+
+  LatLng? _position;
   LocationResult? _locationResult;
   StreamSubscription<Position>? _positionSubscription;
 
   final TextEditingController _searchController = TextEditingController();
-  String _query = '';
+  final FocusNode _searchFocus = FocusNode();
+  final GlobalKey _topKey = GlobalKey();
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   bool _offline = false;
@@ -79,15 +104,20 @@ class _MapShellState extends State<MapShell> {
   @override
   void initState() {
     super.initState();
-    _themeProvider = context.read<ThemeProvider>()..addListener(_loadMapStyle);
-    _loadMapStyle();
-    MarkerFactory.load().then((_) {
-      if (mounted) setState(() => _markersReady = true);
-    });
+    _searchController.addListener(() => setState(() {}));
     _loadSession();
-    _resolveLocation();
+    // The system permission dialog would cover the introduction.
+    if (!_welcome) _resolveLocation();
     _loadMapData();
     _watchConnectivity();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_icons?.scheme.brightness == Theme.of(context).brightness) return;
+    _icons = MarkerIcons(context);
+    _updateMarkers();
   }
 
   /// Offline is a banner on the map now, not a separate page — the app
@@ -99,8 +129,9 @@ class _MapShellState extends State<MapShell> {
       ConnectivityResult.ethernet,
       ConnectivityResult.vpn,
     };
-    _connectivitySubscription =
-        Connectivity().onConnectivityChanged.listen((results) {
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+      results,
+    ) {
       if (!mounted) return;
       final nowOffline = !results.any(onlineKinds.contains);
       if (nowOffline == _offline) return;
@@ -116,27 +147,9 @@ class _MapShellState extends State<MapShell> {
     _positionSubscription?.cancel();
     _connectivitySubscription?.cancel();
     _mapController?.dispose();
-    _themeProvider.removeListener(_loadMapStyle);
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
-  }
-
-  bool get _isDarkMode {
-    final mode = _themeProvider.themeMode;
-    if (mode == ThemeMode.system) {
-      return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-          Brightness.dark;
-    }
-    return mode == ThemeMode.dark;
-  }
-
-  Future<void> _loadMapStyle() async {
-    final stylePath = _isDarkMode
-        ? 'lib/assets/map_styles/dark_map_style.json'
-        : 'lib/assets/map_styles/light_map_style.json';
-    _mapStyleString =
-        await DefaultAssetBundle.of(context).loadString(stylePath);
-    if (mounted) setState(() {});
   }
 
   Future<void> _loadSession() async {
@@ -152,9 +165,9 @@ class _MapShellState extends State<MapShell> {
   Future<void> _syncOfflinePlaces() async {
     final session = _session;
     if (session == null) return;
-    final report = await context
-        .read<OfflineSyncService>()
-        .syncPlaces(session.user.email);
+    final report = await context.read<OfflineSyncService>().syncPlaces(
+      session.user.email,
+    );
     showSyncToast(report);
     if (mounted && report.succeeded > 0) _loadMapData();
   }
@@ -167,15 +180,21 @@ class _MapShellState extends State<MapShell> {
       if (!mounted) return;
       final List<Category> types = await fetchTypes(context);
       await prefs.setString(
-          'types', jsonEncode([for (final t in types) t.toJson()]));
+        'types',
+        jsonEncode([for (final t in types) t.toJson()]),
+      );
       if (!mounted) return;
       final List<Category> periods = await fetchPeriods(context);
       await prefs.setString(
-          'periods', jsonEncode([for (final p in periods) p.toJson()]));
+        'periods',
+        jsonEncode([for (final p in periods) p.toJson()]),
+      );
       if (!mounted) return;
       final List<Category> sortofs = await fetchSortof(context);
       await prefs.setString(
-          'sortofs', jsonEncode([for (final s in sortofs) s.toJson()]));
+        'sortofs',
+        jsonEncode([for (final s in sortofs) s.toJson()]),
+      );
     } on ApiException {
       // Offline or backend unavailable — keep the cached catalogs.
     }
@@ -185,23 +204,26 @@ class _MapShellState extends State<MapShell> {
     setState(() => _loadFailed = false);
     final placesRepository = context.read<PlacesRepository>();
     final trailsRepository = context.read<TrailsRepository>();
+    final catalog = context.read<CatalogRepository>();
     try {
-      final places = await placesRepository.getAll();
-      final trails = await trailsRepository.getAll();
-      // The path list DTO carries no coordinates; the detail fetch does.
-      final details = await Future.wait(
-          trails.map((trail) => trailsRepository.getById(trail.id)));
+      final (places, trails, types, sortofs, periods) = await (
+        placesRepository.getAll(),
+        trailsRepository.getAll(),
+        catalog.getTypes(),
+        catalog.getSortofs(),
+        catalog.getPeriods(),
+      ).wait;
       if (!mounted) return;
       setState(() {
         _places = places;
-        _trails = {for (final trail in trails) trail.id: trail};
-        _trailCoordinates = {
-          for (final detail in details) detail.id: detail.coordinates
-        };
+        _trails = trails;
+        _catalogs = Catalogs(types: types, sortofs: sortofs, periods: periods);
       });
-    } on Exception {
-      if (!mounted) return;
-      setState(() => _loadFailed = true);
+      _updateMarkers();
+    } on Object catch (error) {
+      // `.wait` throws a ParallelWaitError, which is an Error.
+      logError('Map data failed to load', error: error, name: 'map');
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -211,16 +233,13 @@ class _MapShellState extends State<MapShell> {
     setState(() {
       _locationResult = result;
       if (result is LocationOk) {
-        _position =
-            LatLng(result.position.latitude, result.position.longitude);
-        _hasLocation = true;
+        _position = LatLng(result.position.latitude, result.position.longitude);
       }
     });
     if (result is LocationOk) {
-      _mapController
-          ?.animateCamera(CameraUpdate.newLatLngZoom(_position, 12));
-      _positionSubscription =
-          widget.locationService.positionStream().listen((position) {
+      _positionSubscription ??= widget.locationService.positionStream().listen((
+        position,
+      ) {
         if (!mounted) return;
         setState(() {
           _position = LatLng(position.latitude, position.longitude);
@@ -229,158 +248,259 @@ class _MapShellState extends State<MapShell> {
     }
   }
 
-  void _select(MapSelection selection) {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _selection = selection;
-      _query = '';
-      _searchController.clear();
-    });
-    final focus = selection.focus;
-    if (focus != null) {
-      // The sheet-height map padding keeps the pin in the top part of the
-      // visible map when the camera centres on it.
-      _mapController?.animateCamera(CameraUpdate.newLatLng(focus));
-    }
-  }
-
-  void _clearSelection() {
-    if (_selection == null) return;
-    setState(() => _selection = null);
-  }
-
-  List<ShortPlace> get _searchResults {
-    final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return const [];
-    return _places
-        .where((place) => place.placeName.toLowerCase().contains(query))
-        .take(5)
-        .toList();
+  Future<void> _locate() async {
+    if (_position == null) await _resolveLocation();
+    final position = _position;
+    if (position == null) return;
+    _mapController?.animateCamera(
+      CameraUpdate.newLatLngZoom(position, math.max(_camera.zoom, pointZoom)),
+    );
   }
 
   int? get _selectedPlaceId => switch (_selection) {
-        SelectedPlace(:final place) => place.id,
-        _ => null,
-      };
+    SelectedPlace(:final place) => place.id,
+    _ => null,
+  };
 
   int? get _selectedTrailId => switch (_selection) {
-        SelectedTrail(:final trail) => trail.id,
-        _ => null,
-      };
+    SelectedTrail(:final trail) => trail.id,
+    _ => null,
+  };
 
-  Set<Marker> _buildMarkers() {
-    if (!_markersReady) return const {};
-    return {
+  /// Rebuilds pins and clusters. Their bitmaps are drawn on demand, so the old
+  /// markers stay until the new ones are ready.
+  Future<void> _updateMarkers() async {
+    final version = ++_markersVersion;
+    final icons = _icons;
+    if (icons == null) return;
+    final selectedId = _selectedPlaceId;
+    final zoom = _camera.zoom.floor();
+    final items = clusterPlaces([
       for (final place in _places)
-        Marker(
-          markerId: MarkerId('place_${place.id}'),
-          position: LatLng(place.lat, place.lng),
-          icon: place.id == _selectedPlaceId
-              ? MarkerFactory.placePinSelected
-              : MarkerFactory.placePin,
-          anchor: const Offset(0.5, 1.0),
-          consumeTapEvents: true,
-          onTap: () => _select(SelectedPlace(place)),
-        ),
-      if (_hasLocation)
+        if (place.id != selectedId && _filters.matchesPlace(place)) place,
+    ], zoom);
+
+    await icons.loadPins();
+    await icons.loadDots();
+    for (final item in items) {
+      if (item is ClusterItem) {
+        await icons.loadCluster(item.count, verified: item.hasVerified);
+      }
+    }
+    if (!mounted || version != _markersVersion) return;
+
+    Marker pin(ShortPlace place, {bool selected = false}) => Marker(
+      markerId: MarkerId('place_${place.id}'),
+      position: LatLng(place.lat, place.lng),
+      icon: icons.pin(
+        verified: place.moderation.isVerified,
+        selected: selected,
+      )!,
+      anchor: const Offset(0.5, 1),
+      zIndexInt: selected ? 3 : 1,
+      consumeTapEvents: true,
+      onTap: () => _select(SelectedPlace(place)),
+    );
+    setState(() {
+      _placeMarkers = {
+        for (final item in items)
+          switch (item) {
+            PlaceItem(:final place) => pin(place),
+            ClusterItem() => Marker(
+              markerId: MarkerId(
+                'cluster_${item.places.first.id}_${item.count}',
+              ),
+              position: item.position,
+              icon: icons.cluster(item.count, verified: item.hasVerified)!,
+              anchor: const Offset(0.5, 0.5),
+              zIndexInt: 2,
+              consumeTapEvents: true,
+              onTap: () => _mapController?.animateCamera(
+                CameraUpdate.newLatLngZoom(
+                  item.position,
+                  item.expansionZoom(zoom).toDouble(),
+                ),
+              ),
+            ),
+          },
+        // Stays visible even when the filters would hide it.
+        if (_selection case SelectedPlace(:final place))
+          pin(place, selected: true),
+      };
+    });
+  }
+
+  Set<Marker> _markers() {
+    final me = _icons?.me;
+    final position = _position;
+    return {
+      ..._placeMarkers,
+      if (me != null && position != null)
         Marker(
           markerId: const MarkerId('user_location'),
-          position: _position,
-          icon: MarkerFactory.userDot,
+          position: position,
+          icon: me,
           anchor: const Offset(0.5, 0.5),
         ),
     };
   }
 
-  Set<Polyline> _buildPolylines() {
-    final polylines = <Polyline>{};
-    for (final entry in _trailCoordinates.entries) {
-      if (entry.value.isEmpty) continue;
-      final trail = _trails[entry.key];
-      if (trail == null) continue;
-      final selected = entry.key == _selectedTrailId;
-      // White casing under the cyan line, like the web map.
-      polylines.add(Polyline(
-        polylineId: PolylineId('trail_${entry.key}_casing'),
-        points: entry.value,
-        width: selected ? 9 : 7,
-        color: Colors.white,
-        zIndex: 0,
-        startCap: Cap.roundCap,
-        endCap: Cap.roundCap,
-      ));
-      polylines.add(Polyline(
-        polylineId: PolylineId('trail_${entry.key}'),
-        points: entry.value,
-        width: selected ? 7 : 5,
-        color: selected ? AppColors.primaryDark : AppColors.trail,
-        zIndex: 1,
+  Set<Polyline> _polylines(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final terra = TerraColors.of(context);
+    return {
+      for (final trail in _trails)
+        if (trail.coordinates.isNotEmpty &&
+            (trail.id == _selectedTrailId || _filters.matchesTrail(trail)))
+          _polyline(
+            trail,
+            trail.moderation.isVerified ? scheme.primary : terra.unverified,
+            selected: trail.id == _selectedTrailId,
+          ),
+    };
+  }
+
+  Polyline _polyline(ShortTrail trail, Color color, {required bool selected}) =>
+      Polyline(
+        polylineId: PolylineId('trail_${trail.id}'),
+        points: trail.coordinates,
+        width: selected ? 7 : 4,
+        color: color.withValues(alpha: selected ? 0.75 : 0.55),
+        zIndex: selected ? 1 : 0,
+        jointType: JointType.round,
         startCap: Cap.roundCap,
         endCap: Cap.roundCap,
         consumeTapEvents: true,
-        onTap: () => _select(SelectedTrail(trail, entry.value)),
-      ));
-    }
-    return polylines;
+        onTap: () => _select(SelectedTrail(trail)),
+      );
+
+  void _onCameraMove(CameraPosition camera) {
+    final regroup = camera.zoom.floor() != _camera.zoom.floor();
+    _camera = camera;
+    if (regroup) _updateMarkers();
   }
 
-  void _openProfile() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _session != null
-            ? const Profile()
-            : const SignInOrSingUpPage(),
-      ),
-    );
+  /// Bottom edge of the search island.
+  double get _topBottom {
+    final box = _topKey.currentContext?.findRenderObject() as RenderBox?;
+    return box == null
+        ? 0
+        : box.localToGlobal(Offset.zero).dy + box.size.height;
   }
 
-  void _openAddSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.add_location_alt_outlined),
-              title: Text(LocaleKeys.add_place_here.tr()),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => PlaceForm(_position)),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.route_outlined),
-              title: Text(LocaleKeys.record_trail.tr()),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) =>
-                          TrailRecordPage(startLocation: _position)),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+  /// [zoomIn] brings a place found by name close; one tapped on the map stays
+  /// at the current zoom.
+  void _select(MapSelection selection, {bool zoomIn = false}) {
+    _searchFocus.unfocus();
+    _searchController.clear();
+    setState(() {
+      _selection = selection;
+      _menu = null;
+    });
+    _updateMarkers();
+    if (selection.points.isEmpty) return;
+
+    final size = MediaQuery.sizeOf(context);
+    final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final top = _topBottom;
+    final sheetTop = size.height - (size.height - top) * MemorySheet.openSize;
+    final isPlace = selection is SelectedPlace;
+    _mapController?.animateCamera(
+      CameraUpdate.newCameraPosition(
+        cameraShowing(
+          selection.points,
+          // The tip of a pin marks the place, so the pin itself needs room above.
+          free: Rect.fromLTRB(
+            40,
+            top + (isPlace ? 60 : 24),
+            size.width - 40,
+            sheetTop - 24,
+          ),
+          anchor: Offset(size.width / 2, (size.height - bottomPadding) / 2),
+          maxZoom: !isPlace
+              ? 16
+              : zoomIn
+              ? math.max(_camera.zoom, pointZoom)
+              : _camera.zoom,
         ),
       ),
     );
   }
 
+  void _clearSelection() {
+    if (_selection == null) return;
+    setState(() => _selection = null);
+    _updateMarkers();
+  }
+
+  void _onMapTap(LatLng _) {
+    _searchFocus.unfocus();
+    _clearSelection();
+  }
+
+  List<MapSelection> get _searchResults {
+    final query = _searchController.text;
+    return [
+      for (final place in _places)
+        if (_filters.matchesPlace(place, query)) SelectedPlace(place),
+      for (final trail in _trails)
+        if (_filters.matchesTrail(trail, query)) SelectedTrail(trail),
+    ];
+  }
+
+  void _openFilters() {
+    _searchFocus.unfocus();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FiltersSheet(
+        initial: _filters,
+        catalogs: _catalogs,
+        count: (filters) =>
+            _places.where(filters.matchesPlace).length +
+            _trails.where(filters.matchesTrail).length,
+        onChanged: (filters) {
+          setState(() => _filters = filters);
+          _updateMarkers();
+        },
+      ),
+    );
+  }
+
+  void _toggleMenu(_Menu menu) {
+    _searchFocus.unfocus();
+    setState(() => _menu = _menu == menu ? null : menu);
+  }
+
+  void _open(Widget page) {
+    setState(() => _menu = null);
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  void _openAccount() =>
+      _open(_session != null ? const Profile() : const SignInOrSingUpPage());
+
+  void _add() => _session == null ? _openAccount() : _toggleMenu(_Menu.add);
+
+  Future<void> _closeWelcome() async {
+    setState(() => _welcome = false);
+    _resolveLocation();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('welcomePageDisplayed', true);
+  }
+
+  Future<void> _signInFromWelcome() async {
+    await _closeWelcome();
+    if (mounted) _openAccount();
+  }
+
   Widget? _locationExplainer() {
-    final result = _locationResult;
     final String message;
     VoidCallback? settingsAction;
-    switch (result) {
+    switch (_locationResult) {
       case LocationDenied():
         message = LocaleKeys.permissions_denied.tr();
-        settingsAction = null;
       case LocationDeniedForever():
         message = LocaleKeys.permissions_permanently_denied.tr();
         settingsAction = () => widget.locationService.openAppSettings();
@@ -391,173 +511,254 @@ class _MapShellState extends State<MapShell> {
       case null:
         return null;
     }
-
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TextButton(
-                  onPressed: _resolveLocation,
-                  child: Text(LocaleKeys.refresh.tr()),
-                ),
-                if (settingsAction != null)
-                  TextButton(
-                    onPressed: settingsAction,
-                    child: Text(LocaleKeys.open_settings.tr()),
-                  ),
-              ],
-            ),
-          ],
+    return _notice(
+      icon: Icons.location_off_outlined,
+      message: message,
+      onClose: () => setState(() => _locationResult = null),
+      actions: [
+        TextButton(
+          onPressed: _resolveLocation,
+          child: Text(LocaleKeys.refresh.tr()),
         ),
-      ),
+        if (settingsAction != null)
+          TextButton(
+            onPressed: settingsAction,
+            child: Text(LocaleKeys.open_settings.tr()),
+          ),
+      ],
     );
   }
 
-  Widget _searchResultsCard(List<ShortPlace> results) {
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+  Widget _notice({
+    required IconData icon,
+    required String message,
+    required List<Widget> actions,
+    VoidCallback? onClose,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Glass(
+      alpha: 0.95,
+      borderRadius: Glass.panel,
+      padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final place in results)
-            ListTile(
-              leading: const Icon(Icons.place_outlined),
-              title: Text(place.placeName,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: () {
-                _select(SelectedPlace(place));
-                _mapController?.animateCamera(CameraUpdate.newLatLngZoom(
-                    LatLng(place.lat, place.lng), 14));
-              },
-            ),
+          Row(
+            children: [
+              Icon(icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(message),
+                ),
+              ),
+              if (onClose != null)
+                IconButton(
+                  tooltip: LocaleKeys.close.tr(),
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close),
+                ),
+            ],
+          ),
+          Wrap(alignment: WrapAlignment.end, children: actions),
         ],
       ),
-    );
-  }
+    ),
+  );
+
+  List<Widget> _notices() => [
+    if (_offline)
+      _notice(
+        icon: Icons.wifi_off,
+        message: LocaleKeys.no_connection_error.tr(),
+        actions: [
+          TextButton(
+            onPressed: _loadMapData,
+            child: Text(LocaleKeys.refresh.tr()),
+          ),
+        ],
+      )
+    else if (_loadFailed)
+      _notice(
+        icon: Icons.cloud_off,
+        message: LocaleKeys.map_load_failed.tr(),
+        actions: [
+          TextButton(
+            onPressed: _loadMapData,
+            child: Text(LocaleKeys.refresh.tr()),
+          ),
+        ],
+      ),
+    ?_locationExplainer(),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final themeMode = context.watch<ThemeProvider>().themeMode;
-    final sheetPadding =
-        _selection == null ? 0.0 : MediaQuery.sizeOf(context).height * 0.25;
-    final results = _searchResults;
-    final explainer = _selection == null ? _locationExplainer() : null;
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    final safeTop = MediaQuery.viewPaddingOf(context).top;
+    final selection = _selection;
+    final searching = _searchController.text.trim().isNotEmpty;
+    final username = _session?.user.username ?? '';
 
-    return Scaffold(
-      extendBody: true,
-      body: Stack(
+    return PopScope(
+      canPop: _menu == null && selection == null && !searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_menu != null) {
+          setState(() => _menu = null);
+        } else if (searching) {
+          _searchController.clear();
+        } else {
+          _clearSelection();
+        }
+      },
+      child: MapScaffold(
         children: [
           Positioned.fill(
-            child: widget.mapOverride ??
-                GoogleMap(
+            child:
+                widget.mapOverride ??
+                TerraMap(
                   onMapCreated: (controller) => _mapController = controller,
-                  initialCameraPosition: CameraPosition(
-                      target: _position, zoom: _hasLocation ? 12 : 6),
-                  style: _mapStyleString,
-                  myLocationButtonEnabled: false,
-                  zoomControlsEnabled: false,
-                  compassEnabled: false,
-                  markers: _buildMarkers(),
-                  polylines: _buildPolylines(),
-                  padding: EdgeInsets.only(bottom: sheetPadding),
-                  onTap: (_) => _clearSelection(),
+                  initialCameraPosition: _camera,
+                  markers: _markers(),
+                  polylines: _polylines(context),
+                  padding: EdgeInsets.only(bottom: bottom),
+                  onTap: _onMapTap,
+                  onCameraMove: _onCameraMove,
                 ),
           ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                if (_offline)
-                  MaterialBanner(
-                    leading: const Icon(Icons.wifi_off),
-                    content: Text(LocaleKeys.no_connection_error.tr()),
-                    actions: [
-                      TextButton(
-                        onPressed: _loadMapData,
-                        child: Text(LocaleKeys.refresh.tr()),
+          if (_welcome)
+            Positioned.fill(
+              child: WelcomeCard(
+                onMap: _closeWelcome,
+                onSignIn: _signInFromWelcome,
+              ),
+            )
+          else ...[
+            Positioned(
+              right: islandInset,
+              bottom: bottom + controlsBottom,
+              child: MapControls(
+                onZoomIn: () =>
+                    _mapController?.animateCamera(CameraUpdate.zoomIn()),
+                onZoomOut: () =>
+                    _mapController?.animateCamera(CameraUpdate.zoomOut()),
+                onLocate: _locate,
+              ),
+            ),
+            Positioned(
+              left: islandInset,
+              right: islandInset,
+              bottom: bottom + actionBottom,
+              child: Center(child: AddPill(onPressed: _add)),
+            ),
+            if (selection != null)
+              Positioned.fill(
+                top: safeTop + 8 + 2 * islandHeight + 2 * 12,
+                child: MemorySheet(
+                  key: ObjectKey(selection),
+                  selection: selection,
+                  userPosition: _position,
+                  onClose: _clearSelection,
+                ),
+              ),
+            Positioned.fill(
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    islandInset,
+                    8,
+                    islandInset,
+                    math.max(bottom, MediaQuery.viewInsetsOf(context).bottom) +
+                        12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Column(
+                        key: _topKey,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const BrandIsland(),
+                              NavIsland(
+                                userInitial: username.isEmpty
+                                    ? null
+                                    : username[0],
+                                onMenu: () => _toggleMenu(_Menu.settings),
+                                onAccount: _openAccount,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SearchIsland(
+                            controller: _searchController,
+                            focusNode: _searchFocus,
+                            activeFilters: _filters.activeCount,
+                            onFilters: _openFilters,
+                          ),
+                        ],
                       ),
+                      if (searching)
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: SearchResults(
+                              query: _searchController.text,
+                              results: _searchResults,
+                              catalogs: _catalogs,
+                              onSelected: (item) => _select(item, zoomIn: true),
+                            ),
+                          ),
+                        )
+                      else if (selection == null)
+                        ..._notices(),
                     ],
                   ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: MapTopBar(
-                    controller: _searchController,
-                    onQueryChanged: (value) =>
-                        setState(() => _query = value),
-                    onAvatarTap: _openProfile,
-                    userInitial: _session != null &&
-                            _session!.user.username.isNotEmpty
-                        ? _session!.user.username[0]
-                        : null,
-                  ),
                 ),
-                if (results.isNotEmpty) _searchResultsCard(results),
-                  if (_loadFailed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Center(
-                        child: ActionChip(
-                          avatar: const Icon(Icons.refresh, size: 18),
-                          label: Text(LocaleKeys.map_load_failed.tr()),
-                          onPressed: _loadMapData,
-                        ),
-                      ),
-                    ),
-                ],
               ),
             ),
-          ),
-          if (_selection == null)
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 16, bottom: 24),
-                  child: MapFabColumn(
-                    onLocate: () => _mapController?.animateCamera(
-                        CameraUpdate.newLatLngZoom(_position, 14)),
-                    onCycleTheme: _themeProvider.cycleThemeMode,
-                    themeMode: themeMode,
-                    onAdd: _session != null ? _openAddSheet : null,
+            if (_menu != null)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _menu = null),
+                ),
+              ),
+            if (_menu == _Menu.settings)
+              Positioned(
+                top: safeTop + 8 + islandHeight + 8,
+                right: islandInset,
+                width: 264,
+                bottom: bottom + 12,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: SettingsMenu(
+                    onLanguage: (locale) => changeAppLanguage(context, locale),
+                    onContact: () => _open(const ContactUsForm()),
                   ),
                 ),
               ),
-            ),
-          if (explainer != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 110),
-                  child: explainer,
+            if (_menu == _Menu.add)
+              Positioned(
+                left: islandInset,
+                right: islandInset,
+                bottom: bottom + actionBottom + AddPill.height + 8,
+                child: Center(
+                  child: AddMenu(
+                    onPlace: () =>
+                        _open(PlaceForm(_position ?? _camera.target)),
+                    onTrail: () =>
+                        _open(TrailRecordPage(startLocation: _position)),
+                  ),
                 ),
               ),
-            ),
-          if (_selection != null)
-            Positioned.fill(
-              child: MemorySheet(
-                key: ValueKey(_selection),
-                selection: _selection!,
-                userPosition: _hasLocation ? _position : null,
-                onClose: _clearSelection,
-              ),
-            ),
+          ],
         ],
       ),
     );

@@ -5,7 +5,6 @@ import 'package:memo_places_mobile/map/map_shell.dart';
 import 'package:memo_places_mobile/offline_page.dart';
 import 'package:memo_places_mobile/offline_place_adding_page.dart';
 import 'package:memo_places_mobile/services/data_service.dart';
-import 'package:memo_places_mobile/welcome_page.dart';
 
 class _StartupState {
   final bool online;
@@ -64,10 +63,7 @@ class _InternetCheckerState extends State<InternetChecker> {
               ? OfflinePlaceAddingPage(owner: user.email)
               : const OfflinePage();
         }
-        if (!state.welcomeSeen) {
-          return const WelcomePage();
-        }
-        return const MapShell();
+        return MapShell(showWelcome: !state.welcomeSeen);
       },
     );
   }
