@@ -136,8 +136,10 @@ class RecordingStore {
   final Future<Directory> Function() _directory;
   final DateTime Function() _now;
 
+  /// Not in the documents directory: a route shows where the user lives, and
+  /// an iPhone can show documents to other apps.
   const RecordingStore({
-    Future<Directory> Function() directory = getApplicationDocumentsDirectory,
+    Future<Directory> Function() directory = getApplicationSupportDirectory,
     DateTime Function() now = DateTime.now,
   }) : _directory = directory,
        _now = now;

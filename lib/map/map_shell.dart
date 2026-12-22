@@ -185,6 +185,9 @@ class _MapShellState extends State<MapShell> {
       final account = await accounts.me();
       final user = session.user;
       if (account.username.isEmpty || account.username == user.username) return;
+      // Signed out while the server was answering: don't bring the user back.
+      final current = await store.load();
+      if (!mounted || current?.user.email != user.email) return;
       final renamed = Session(
         user: User(id: user.id, username: account.username, email: user.email),
       );

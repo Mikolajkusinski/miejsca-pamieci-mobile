@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -120,15 +121,18 @@ class StubTrailsRepository extends TrailsRepository {
 }
 
 class StubSessionStore extends SessionStore {
-  final Session? session;
+  Session? session;
 
-  const StubSessionStore(this.session);
+  StubSessionStore(this.session);
 
   @override
   Future<Session?> load() async => session;
 
   @override
-  Future<void> save(Session session) async {}
+  Future<void> save(Session session) async => this.session = session;
+
+  @override
+  Future<void> clear() async => session = null;
 }
 
 class StubAccounts extends AccountRepository {
@@ -140,6 +144,15 @@ class StubAccounts extends AccountRepository {
   @override
   Future<Account> me() async =>
       account ?? (throw const ApiException('expired', 401));
+}
+
+class SlowAccounts extends StubAccounts {
+  final answer = Completer<Account>();
+
+  SlowAccounts() : super(null);
+
+  @override
+  Future<Account> me() => answer.future;
 }
 
 late Directory _directory;
@@ -161,12 +174,14 @@ Widget _shell({
   Session? session,
   bool showWelcome = false,
   Account? account = const Account(id: 1, username: 'Miko'),
+  SessionStore? store,
+  AccountRepository? accounts,
 }) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
-      Provider<SessionStore>.value(value: StubSessionStore(session)),
-      Provider<AccountRepository>(create: (_) => StubAccounts(account)),
+      Provider<SessionStore>.value(value: store ?? StubSessionStore(session)),
+      Provider<AccountRepository>(create: (_) => accounts ?? StubAccounts(account)),
       Provider<CatalogRepository>(create: (_) => StubCatalogRepository()),
       Provider<PlacesRepository>(create: (_) => StubPlacesRepository()),
       Provider<OfflineSyncService>(
@@ -255,6 +270,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Z'), findsOneWidget);
+  });
+
+  testWidgets('a late answer does not undo signing out', (tester) async {
+    final store = StubSessionStore(_session);
+    final accounts = SlowAccounts();
+    await tester.pumpWidget(_shell(store: store, accounts: accounts));
+    await tester.pumpAndSettle();
+    await store.clear();
+    accounts.answer.complete(const Account(id: 1, username: 'Zofia'));
+    await tester.pumpAndSettle();
+    expect(store.session, isNull);
   });
 
   testWidgets('offers to recover an unfinished recording', (tester) async {
