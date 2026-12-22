@@ -31,18 +31,18 @@
 
 ## Stage 1: Working foundations
 
-- [ ] Send the ID token; never persist it as part of the user object.
-- [ ] Code screens for sign-up (with resend) and password reset; an unconfirmed sign-in leads to the code screen.
-- [ ] Password checklist follows the pool policy: 8+ characters, upper, lower, digit; no symbol required.
-- [ ] Hide Google sign-in while it is out of scope.
-- [ ] Development configuration with the real pool; region `eu-north-1`.
-- [ ] Category names in the app language, with Polish as the fallback.
-- [ ] Moderation fields in the place and trail models, with status and rejection reason shown to the author.
-- [ ] Photo limit 5 MB, JPEG output, clear message on rejection.
-- [ ] Offline queue: failed photos are kept and retried without creating the place twice; entries the API rejects stay visible with the reason instead of retrying forever; entries belong to the user who added them.
-- [ ] Android target API 36; iOS bundle id `pl.memoryplaces.mobile`; name "Miejsca Pamięci" on both.
-- [ ] Dependency updates that fit the current Flutter version.
-- [ ] Remove `api_constants`, `custom_exception`, `google_sign_in`, unused translations; new README. (Desktop and web platform folders: ask the product owner first.)
+- [x] Send the ID token; never persist it as part of the user object.
+- [x] Code screens for sign-up (with resend) and password reset; an unconfirmed sign-in leads to the code screen.
+- [x] Password checklist follows the pool policy: 8+ characters, upper, lower, digit; no symbol required.
+- [x] Hide Google sign-in while it is out of scope.
+- [x] Development configuration with the real pool; region `eu-north-1`.
+- [x] Category names in the app language, with Polish as the fallback.
+- [x] Moderation fields in the place and trail models, with status and rejection reason shown to the author.
+- [x] Photo limit 5 MB, JPEG output, clear message on rejection.
+- [x] Offline queue: failed photos are kept and retried without creating the place twice; entries the API rejects stay visible with the reason instead of retrying forever; entries belong to the user who added them.
+- [x] Android target API 36; iOS bundle id `pl.memoryplaces.mobile`; name "Miejsca Pamięci" on both.
+- [x] Dependency updates that fit the current Flutter version.
+- [x] Remove `api_constants`, `custom_exception`, `google_sign_in`, unused translations; new README. (Desktop and web platform folders: ask the product owner first.)
 - [ ] Checked against the local API with a real account.
 
 ## Stage 2: Terra style and map
