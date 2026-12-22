@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/place.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
@@ -12,6 +14,7 @@ import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
 import 'package:memo_places_mobile/services/location_service.dart';
+import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
 import 'package:memo_places_mobile/services/trails_repository.dart';
@@ -22,7 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => null;
+  Future<String?> currentIdToken() async => null;
 
   @override
   bool get isConfigured => false;
@@ -45,7 +48,7 @@ final _stubPlace = ShortPlace(
   sortof: 1,
   type: 1,
   period: 1,
-  verified: true,
+  moderation: const Moderation(ModerationStatus.verified),
 );
 
 class StubPlacesRepository extends PlacesRepository {
@@ -64,11 +67,11 @@ class StubPlacesRepository extends PlacesRepository {
         lng: 16.9,
         lat: 52.4,
         user: 1,
-        verified: true,
+        moderation: const Moderation(ModerationStatus.verified),
         sortof: 1,
         type: 1,
         period: 1,
-        periodValue: 'period_ww2',
+        periodCategory: const Category(id: 6, name: 'WWII', order: 1),
         images: const [],
       );
 }
@@ -98,8 +101,6 @@ class DeniedForeverLocationService extends LocationService {
 }
 
 final _session = Session(
-  accessToken: 'token',
-  refreshToken: 'refresh',
   user: User(id: 1, username: 'Miko', email: 'miko@example.com'),
 );
 
@@ -111,6 +112,9 @@ Widget _shell({Session? session}) {
       Provider<CatalogRepository>(
           create: (_) => CatalogRepository(_emptyApi())),
       Provider<PlacesRepository>(create: (_) => StubPlacesRepository()),
+      Provider<OfflineSyncService>(
+          create: (context) =>
+              OfflineSyncService(context.read<PlacesRepository>())),
       Provider<TrailsRepository>(create: (_) => StubTrailsRepository()),
     ],
     child: const MaterialApp(
@@ -172,6 +176,6 @@ void main() {
     expect(find.byType(DraggableScrollableSheet), findsOneWidget);
     expect(find.text('Fort VII'), findsOneWidget);
     // The detail loaded: period chip is rendered.
-    expect(find.text('period_ww2'), findsOneWidget);
+    expect(find.text('WWII'), findsOneWidget);
   });
 }

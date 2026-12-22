@@ -4,6 +4,8 @@ import 'package:memo_places_mobile/SignInAndSignUpWidgets/auth_header.dart';
 import 'package:memo_places_mobile/SignInAndSignUpWidgets/google_auth_button.dart';
 import 'package:memo_places_mobile/SignInAndSignUpWidgets/hide_password.dart';
 import 'package:memo_places_mobile/SignInAndSignUpWidgets/sign_in_sign_up_switch_button.dart';
+import 'package:memo_places_mobile/config/app_config.dart';
+import 'package:memo_places_mobile/confirm_sign_up_page.dart';
 import 'package:memo_places_mobile/forgot_password_page.dart';
 import 'package:memo_places_mobile/internet_checker.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
@@ -51,6 +53,18 @@ class _SignInState extends State<SignIn> {
         MaterialPageRoute(builder: (context) => const InternetChecker()),
       );
       showSuccessToast(LocaleKeys.succes_signed_in.tr());
+    } on AccountNotConfirmedException {
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ConfirmSignUpPage(
+            email: email,
+            password: password,
+            sendCodeOnOpen: true,
+          ),
+        ),
+      );
     } on ApiException catch (error) {
       showErrorToast(error.message);
     }
@@ -119,7 +133,8 @@ class _SignInState extends State<SignIn> {
                           suffixIcon: HidePassword(
                             isPasswordHidden: _isPasswordHidden,
                             onHiddenChange: () => setState(
-                                () => _isPasswordHidden = !_isPasswordHidden),
+                              () => _isPasswordHidden = !_isPasswordHidden,
+                            ),
                           ),
                         ),
                         validator: (value) => (value == null || value.isEmpty)
@@ -133,8 +148,9 @@ class _SignInState extends State<SignIn> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                  builder: (context) =>
-                                      const ForgotPasswordPage()),
+                                builder: (context) =>
+                                    const ForgotPasswordPage(),
+                              ),
                             );
                           },
                           child: Text(LocaleKeys.forgot_pass.tr()),
@@ -145,33 +161,36 @@ class _SignInState extends State<SignIn> {
                         onPressed: _login,
                         child: Text(LocaleKeys.sign_in.tr()),
                       ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          const Expanded(child: Divider()),
-                          Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              LocaleKeys.or.tr(),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium!
-                                  .copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant),
+                      if (AppConfig.isFederationConfigured) ...[
+                        const SizedBox(height: 24),
+                        Row(
+                          children: [
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Text(
+                                LocaleKeys.or.tr(),
+                                style: Theme.of(context).textTheme.bodyMedium!
+                                    .copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
                             ),
-                          ),
-                          const Expanded(child: Divider()),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      GoogleAuthButton(onPressed: _loginWithGoogle),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        GoogleAuthButton(onPressed: _loginWithGoogle),
+                      ],
                       const SizedBox(height: 32),
                       SignInSignUpSwitchButton(
-                          isAccountCreated: true,
-                          loginRegisterSwitch: widget.togglePages),
+                        isAccountCreated: true,
+                        loginRegisterSwitch: widget.togglePages,
+                      ),
                       const SizedBox(height: 16),
                     ],
                   ),

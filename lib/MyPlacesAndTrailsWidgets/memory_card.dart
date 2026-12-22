@@ -1,13 +1,16 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
 
 /// List card for a user's place or trail: 56 px thumbnail, title,
-/// period chip and verification badge.
+/// period chip and moderation status, with the reason after a rejection.
 class MemoryCard extends StatelessWidget {
   final String title;
   final String? periodLabel;
-  final bool verified;
+  final Moderation moderation;
+
+  /// Replaces the status icon and adds a line, e.g. why sending failed.
+  final String? error;
   final Future<List<String>>? imagesFuture;
   final IconData fallbackIcon;
   final VoidCallback onTap;
@@ -15,9 +18,10 @@ class MemoryCard extends StatelessWidget {
   const MemoryCard({
     super.key,
     required this.title,
-    required this.verified,
+    required this.moderation,
     required this.onTap,
     this.periodLabel,
+    this.error,
     this.imagesFuture,
     this.fallbackIcon = Icons.place_outlined,
   });
@@ -57,6 +61,13 @@ class MemoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final problem =
+        error ?? (moderation.isRejected ? moderation.reasonLabel : null);
+    final (icon, color) = switch (moderation.status) {
+      _ when problem != null => (Icons.error_outline, scheme.error),
+      ModerationStatus.verified => (Icons.verified, AppColors.success),
+      _ => (Icons.pending_outlined, scheme.onSurfaceVariant),
+    };
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       elevation: 0,
@@ -95,10 +106,19 @@ class MemoryCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(28),
                           ),
                           child: Text(
-                            periodLabel!.tr(),
+                            periodLabel!,
                             style: textTheme.bodySmall!
                                 .copyWith(color: Colors.white),
                           ),
+                        ),
+                      ),
+                    if (problem != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          problem,
+                          style: textTheme.bodySmall!
+                              .copyWith(color: scheme.error),
                         ),
                       ),
                   ],
@@ -106,10 +126,10 @@ class MemoryCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Icon(
-                verified ? Icons.verified : Icons.pending_outlined,
-                color:
-                    verified ? AppColors.success : scheme.onSurfaceVariant,
+                icon,
+                color: color,
                 size: 22,
+                semanticLabel: error == null ? moderation.statusLabel : null,
               ),
             ],
           ),

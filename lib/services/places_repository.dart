@@ -79,9 +79,9 @@ class PlacesRepository {
     final json = (await _api.get('/api/v1/places/$id')) as Map<String, dynamic>;
     return Place.fromJson(
       json,
-      typeValues: await _catalog.typeValues(),
-      sortofValues: await _catalog.sortofValues(),
-      periodValues: await _catalog.periodValues(),
+      types: await _catalog.typesById(),
+      sortofs: await _catalog.sortofsById(),
+      periods: await _catalog.periodsById(),
     );
   }
 

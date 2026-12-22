@@ -1,4 +1,6 @@
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 
 class Trail {
   final int id;
@@ -9,12 +11,12 @@ class Trail {
   final int user;
   final String username;
   final int type;
-  final String typeValue;
+  final Category? typeCategory;
   final int period;
-  final String periodValue;
+  final Category? periodCategory;
   final String topicLink;
   final String wikiLink;
-  final bool verified;
+  final Moderation moderation;
   List<String>? images;
 
   Trail({
@@ -26,10 +28,10 @@ class Trail {
     required this.user,
     required this.type,
     required this.period,
-    required this.verified,
+    required this.moderation,
     this.username = '',
-    this.typeValue = '',
-    this.periodValue = '',
+    this.typeCategory,
+    this.periodCategory,
     this.topicLink = '',
     this.wikiLink = '',
     this.images,
@@ -39,8 +41,8 @@ class Trail {
   /// `{lng, lat}` objects (no longer a string-encoded blob).
   factory Trail.fromJson(
     Map<String, dynamic> json, {
-    Map<int, String> typeValues = const {},
-    Map<int, String> periodValues = const {},
+    Map<int, Category> types = const {},
+    Map<int, Category> periods = const {},
   }) {
     final typeId = (json['typeId'] as num).toInt();
     final periodId = (json['periodId'] as num).toInt();
@@ -56,21 +58,21 @@ class Trail {
           LatLng(
             ((point as Map<String, dynamic>)['lat'] as num).toDouble(),
             (point['lng'] as num).toDouble(),
-          )
+          ),
       ],
       user: (json['userId'] as num?)?.toInt() ?? 0,
       type: typeId,
-      typeValue: typeValues[typeId] ?? '',
+      typeCategory: types[typeId],
       period: periodId,
-      periodValue: periodValues[periodId] ?? '',
+      periodCategory: periods[periodId],
       topicLink: json['topicLink'] as String? ?? '',
       wikiLink: json['wikiLink'] as String? ?? '',
-      verified: json['verified'] as bool? ?? false,
+      moderation: Moderation.fromJson(json),
       images: images == null
           ? null
           : [
               for (final image in images)
-                (image as Map<String, dynamic>)['url'] as String
+                (image as Map<String, dynamic>)['url'] as String,
             ],
     );
   }

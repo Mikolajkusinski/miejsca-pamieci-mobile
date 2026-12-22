@@ -1,96 +1,120 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:memo_places_mobile/Objects/offline_place.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
+import 'package:memo_places_mobile/services/log.dart';
+import 'package:memo_places_mobile/services/offline_queue.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class SyncReport {
+  /// Sent completely, photos included.
   final int succeeded;
-  final int failed;
 
-  const SyncReport(this.succeeded, this.failed);
+  /// Will be tried again: no connection, server trouble, expired session.
+  final int waiting;
 
-  int get total => succeeded + failed;
+  /// Refused by the server; the user has to act.
+  final int rejected;
+
+  const SyncReport({this.succeeded = 0, this.waiting = 0, this.rejected = 0});
+
+  int get total => succeeded + waiting + rejected;
 }
 
-/// Uploads places saved while offline. Failed uploads STAY in local storage
-/// for the next attempt — only successfully created places are removed.
+/// Sends places saved while offline. An entry leaves the queue only when the
+/// place and all its photos are on the server. Progress is stored after every
+/// step, so an interrupted run never creates the same place twice.
 class OfflineSyncService {
-  static const placesPrefsKey = 'places';
-
   final PlacesRepository _places;
+  final OfflineQueue _queue;
 
-  OfflineSyncService(this._places);
+  Future<SyncReport>? _running;
 
-  Future<SyncReport> syncPlaces() async {
-    final offline = await _loadQueue();
-    if (offline.isEmpty) return const SyncReport(0, 0);
+  OfflineSyncService(this._places, [this._queue = const OfflineQueue()]);
 
-    final remaining = <OfflinePlace>[];
-    var succeeded = 0;
+  /// Sends what [owner] added. Entries the server refused before are skipped
+  /// unless [retryRejected]. Calls made during a run share its result.
+  Future<SyncReport> syncPlaces(String owner, {bool retryRejected = false}) =>
+      _running ??= _sync(
+        owner,
+        retryRejected,
+      ).whenComplete(() => _running = null);
 
-    for (final place in offline) {
-      final int id;
+  Future<SyncReport> _sync(String owner, bool retryRejected) async {
+    var succeeded = 0, waiting = 0, rejected = 0;
+    for (final place in await _queue.load()) {
+      if (!place.belongsTo(owner)) continue;
+      if (place.error != null && !retryRejected) continue;
+
+      var current = place.copyWith(error: () => null);
       try {
-        id = await _places.create(PlaceDraft(
-          placeName: place.placeName,
-          description: place.description,
-          lng: place.lng,
-          lat: place.lat,
-          typeId: place.type,
-          sortofId: place.sortof,
-          periodId: place.period,
-          wikiLink: place.wikiLink.isEmpty ? null : place.wikiLink,
-          topicLink: place.topicLink.isEmpty ? null : place.topicLink,
-        ));
-      } on ApiException {
-        remaining.add(place);
-        continue;
-      }
-
-      // The place exists on the server now — never requeue it (that would
-      // duplicate it). Image upload failures are silently dropped here;
-      // the user can re-add photos from the place edit screen.
-      succeeded++;
-      final images = [
-        for (final imagePath in place.imagesPaths ?? const <String>[])
-          File.fromUri(Uri.parse(imagePath))
-      ].where((file) => file.existsSync()).toList();
-      if (images.isNotEmpty) {
-        try {
-          await _places.uploadImages(id, images);
-          for (final image in images) {
-            await image.delete();
-          }
-        } on ApiException {
-          // Keep the local image files; place itself synced fine.
+        await _send(current, (next) async {
+          current = next;
+          await _queue.replace(next);
+        });
+        await _queue.remove(current);
+        succeeded++;
+      } on ApiException catch (error) {
+        if (_isFinal(error)) {
+          await _queue.replace(current.copyWith(error: () => error.message));
+          rejected++;
+        } else {
+          waiting++;
         }
       }
     }
-
-    await _saveQueue(remaining);
-    return SyncReport(succeeded, remaining.length);
+    return SyncReport(
+      succeeded: succeeded,
+      waiting: waiting,
+      rejected: rejected,
+    );
   }
 
-  Future<List<OfflinePlace>> _loadQueue() async {
-    final prefs = await SharedPreferences.getInstance();
-    final json = prefs.getString(placesPrefsKey);
-    if (json == null) return const [];
-    return [
-      for (final item in jsonDecode(json) as List)
-        OfflinePlace.fromJson(item as Map<String, dynamic>)
-    ];
-  }
-
-  Future<void> _saveQueue(List<OfflinePlace> queue) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (queue.isEmpty) {
-      await prefs.remove(placesPrefsKey);
-    } else {
-      await prefs.setString(
-          placesPrefsKey, jsonEncode([for (final p in queue) p.toJson()]));
+  Future<void> _send(
+    OfflinePlace place,
+    Future<void> Function(OfflinePlace) saveProgress,
+  ) async {
+    var current = place;
+    var remoteId = current.remoteId;
+    if (remoteId == null) {
+      remoteId = await _places.create(
+        PlaceDraft(
+          placeName: current.placeName,
+          description: current.description,
+          lng: current.lng,
+          lat: current.lat,
+          typeId: current.type,
+          sortofId: current.sortof,
+          periodId: current.period,
+        ),
+      );
+      current = current.copyWith(remoteId: remoteId);
+      await saveProgress(current);
     }
+
+    for (final name in current.images) {
+      final file = await _queue.imageFile(name);
+      if (await file.exists()) {
+        await _places.uploadImages(remoteId, [file]);
+      } else {
+        logError('Offline photo is missing: $name', name: 'sync');
+      }
+      current = current.copyWith(
+        images: [
+          for (final other in current.images)
+            if (other != name) other,
+        ],
+      );
+      await saveProgress(current);
+      await _queue.deleteImage(name);
+    }
+  }
+
+  /// Sending the same request again can't succeed. Sign-in problems, timeouts
+  /// and rate limits can pass, so those are retried.
+  static bool _isFinal(ApiException error) {
+    final status = error.statusCode;
+    return status != null &&
+        status >= 400 &&
+        status < 500 &&
+        !const {401, 403, 408, 429}.contains(status);
   }
 }

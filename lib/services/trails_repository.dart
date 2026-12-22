@@ -74,8 +74,8 @@ class TrailsRepository {
     final json = (await _api.get('/api/v1/paths/$id')) as Map<String, dynamic>;
     return Trail.fromJson(
       json,
-      typeValues: await _catalog.typeValues(),
-      periodValues: await _catalog.periodValues(),
+      types: await _catalog.typesById(),
+      periods: await _catalog.periodsById(),
     );
   }
 

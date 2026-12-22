@@ -1,4 +1,5 @@
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 
 class ShortTrail {
   final int id;
@@ -12,7 +13,7 @@ class ShortTrail {
   final String username;
   final int type;
   final int period;
-  final bool verified;
+  final Moderation moderation;
 
   ShortTrail({
     required this.id,
@@ -21,7 +22,7 @@ class ShortTrail {
     required this.user,
     required this.type,
     required this.period,
-    required this.verified,
+    required this.moderation,
     this.coordinates = const [],
     this.username = '',
   });
@@ -35,7 +36,7 @@ class ShortTrail {
       user: (json['userId'] as num?)?.toInt() ?? 0,
       type: (json['typeId'] as num).toInt(),
       period: (json['periodId'] as num).toInt(),
-      verified: json['verified'] as bool? ?? false,
+      moderation: Moderation.fromJson(json),
     );
   }
 }

@@ -1,41 +1,50 @@
-import 'dart:convert';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:memo_places_mobile/MyPlacesAndTrailsWidgets/memory_card.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/offline_place.dart';
-import 'package:memo_places_mobile/Objects/period.dart';
 import 'package:memo_places_mobile/services/data_service.dart';
+import 'package:memo_places_mobile/services/offline_queue.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// Places queued on the device waiting for the next online sync.
+/// Places queued on the device by [owner], waiting for the next online sync.
 class OfflinePlacesList extends StatefulWidget {
-  const OfflinePlacesList({super.key});
+  final String owner;
+  final OfflineQueue queue;
+
+  const OfflinePlacesList(
+      {super.key, required this.owner, this.queue = const OfflineQueue()});
 
   @override
   State<OfflinePlacesList> createState() => _OfflinePlacesListState();
 }
 
 class _OfflinePlacesListState extends State<OfflinePlacesList> {
-  late final Future<(List<OfflinePlace>, List<Period>)> _future =
-      Future.wait([loadOfflinePlacesFromDevice(), loadPeriodsFromDevice()])
-          .then((results) => (
-                results[0] as List<OfflinePlace>,
-                results[1] as List<Period>,
-              ));
+  late Future<(List<OfflinePlace>, Map<int, Category>)> _future = _load();
 
-  Future<void> _deletePlace(
-      List<OfflinePlace> places, OfflinePlace place) async {
-    final prefs = await SharedPreferences.getInstance();
-    places.remove(place);
-    await prefs.setString(
-        'places', jsonEncode([for (final p in places) p.toJson()]));
-    if (mounted) setState(() {});
+  Future<(List<OfflinePlace>, Map<int, Category>)> _load() async {
+    final places = await widget.queue.load();
+    final periods = await loadPeriodsFromDevice();
+    return (
+      [
+        for (final place in places)
+          if (place.belongsTo(widget.owner)) place
+      ],
+      {for (final period in periods) period.id: period},
+    );
   }
 
-  void _confirmDelete(List<OfflinePlace> places, OfflinePlace place) {
+  Future<void> _deletePlace(OfflinePlace place) async {
+    await widget.queue.remove(place);
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  void _confirmDelete(OfflinePlace place) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -50,7 +59,7 @@ class _OfflinePlacesListState extends State<OfflinePlacesList> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              _deletePlace(places, place);
+              _deletePlace(place);
             },
             child: Text(LocaleKeys.delete.tr()),
           ),
@@ -61,7 +70,8 @@ class _OfflinePlacesListState extends State<OfflinePlacesList> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<(List<OfflinePlace>, List<Period>)>(
+    final language = Localizations.localeOf(context).languageCode;
+    return FutureBuilder(
       future: _future,
       builder: (context, snapshot) {
         final data = snapshot.data;
@@ -69,28 +79,26 @@ class _OfflinePlacesListState extends State<OfflinePlacesList> {
           return const Center(child: CircularProgressIndicator());
         }
         final (places, periods) = data;
-        final periodLabels = {for (final p in periods) p.id: p.value};
         if (places.isEmpty) {
           return Center(
             child: Text(
-              LocaleKeys.no_place_added.tr(),
+              LocaleKeys.no_pending_uploads.tr(),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           );
         }
         return ListView.builder(
-          shrinkWrap: true,
           itemCount: places.length,
           itemBuilder: (context, index) {
             final place = places[index];
             return Slidable(
-              key: ValueKey(place.placeName + index.toString()),
+              key: ValueKey(place.localId),
               endActionPane: ActionPane(
                 motion: const ScrollMotion(),
                 children: [
                   SlidableAction(
-                    onPressed: (_) => _confirmDelete(places, place),
+                    onPressed: (_) => _confirmDelete(place),
                     backgroundColor: Theme.of(context).colorScheme.error,
                     foregroundColor: Colors.white,
                     icon: Icons.delete_outlined,
@@ -100,8 +108,9 @@ class _OfflinePlacesListState extends State<OfflinePlacesList> {
               ),
               child: MemoryCard(
                 title: place.placeName,
-                periodLabel: periodLabels[place.period],
-                verified: false,
+                periodLabel: periods[place.period]?.label(language),
+                moderation: const Moderation(ModerationStatus.pending),
+                error: place.error,
                 onTap: () {},
               ),
             );

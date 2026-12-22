@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/SignInAndSignUpWidgets/auth_header.dart';
+import 'package:memo_places_mobile/reset_password_page.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/shared/busy_overlay.dart';
@@ -35,8 +36,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     try {
       await runWithBusyOverlay(context, () => auth.resetPassword(email));
       if (!mounted) return;
-      showSuccessToast(LocaleKeys.link_sent.tr());
-      Navigator.pop(context);
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+            builder: (context) => ResetPasswordPage(email: email)),
+      );
     } on ApiException catch (error) {
       showErrorToast(error.message);
     }
@@ -61,7 +65,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        LocaleKeys.link_to_active_info.tr(),
+                        LocaleKeys.reset_code_info.tr(),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
@@ -88,7 +92,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                       const SizedBox(height: 24),
                       FilledButton(
                         onPressed: _resetPassword,
-                        child: Text(LocaleKeys.restart_password.tr()),
+                        child: Text(LocaleKeys.send_code.tr()),
                       ),
                     ],
                   ),

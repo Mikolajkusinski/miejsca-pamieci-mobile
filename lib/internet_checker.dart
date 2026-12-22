@@ -59,8 +59,9 @@ class _InternetCheckerState extends State<InternetChecker> {
               body: Center(child: CircularProgressIndicator()));
         }
         if (!state.online) {
-          return state.user != null
-              ? const OfflinePlaceAddingPage()
+          final user = state.user;
+          return user != null
+              ? OfflinePlaceAddingPage(owner: user.email)
               : const OfflinePage();
         }
         if (!state.welcomeSeen) {

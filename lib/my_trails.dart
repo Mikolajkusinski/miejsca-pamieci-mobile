@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:memo_places_mobile/MyPlacesAndTrailsWidgets/empty_list_state.dart';
 import 'package:memo_places_mobile/MyPlacesAndTrailsWidgets/memory_card.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
@@ -22,21 +23,23 @@ class MyTrails extends StatefulWidget {
 }
 
 class _MyTrailsState extends State<MyTrails> {
-  late Future<(List<ShortTrail>, Map<int, String>)> _future = _load();
+  late Future<(List<ShortTrail>, Map<int, Category>)> _future = _load();
 
-  Future<(List<ShortTrail>, Map<int, String>)> _load() async {
+  Future<(List<ShortTrail>, Map<int, Category>)> _load() async {
     final userId = await fetchBackendUserId(context);
     if (!mounted) throw const ApiException('disposed');
     final trails = await context.read<TrailsRepository>().getByUser(userId);
     if (!mounted) throw const ApiException('disposed');
-    final periods = await context.read<CatalogRepository>().periodValues();
+    final periods = await context.read<CatalogRepository>().periodsById();
     return (trails, periods);
   }
 
   Future<void> _refresh() async {
     final next = _load();
-    setState(() => _future = next);
-    await next.catchError((_) => (const <ShortTrail>[], const <int, String>{}));
+    setState(() {
+      _future = next;
+    });
+    await next.catchError((_) => (const <ShortTrail>[], const <int, Category>{}));
   }
 
   Future<void> _deleteTrail(ShortTrail trail) async {
@@ -109,7 +112,7 @@ class _MyTrailsState extends State<MyTrails> {
     );
   }
 
-  Widget _list(List<ShortTrail> trails, Map<int, String> periods) {
+  Widget _list(List<ShortTrail> trails, Map<int, Category> periods) {
     if (trails.isEmpty) {
       return EmptyListState(
         message: LocaleKeys.no_trails_added.tr(),
@@ -127,7 +130,7 @@ class _MyTrailsState extends State<MyTrails> {
         final trail = trails[index];
         return Slidable(
           key: ValueKey(trail.id),
-          endActionPane: trail.verified
+          endActionPane: trail.moderation.isVerified
               ? null
               : ActionPane(
                   motion: const ScrollMotion(),
@@ -151,8 +154,9 @@ class _MyTrailsState extends State<MyTrails> {
                 ),
           child: MemoryCard(
             title: trail.trailName,
-            periodLabel: periods[trail.period],
-            verified: trail.verified,
+            periodLabel: periods[trail.period]
+                ?.label(Localizations.localeOf(context).languageCode),
+            moderation: trail.moderation,
             fallbackIcon: Icons.route_outlined,
             imagesFuture:
                 context.read<TrailsRepository>().fetchImageUrls(trail.id),
@@ -169,7 +173,7 @@ class _MyTrailsState extends State<MyTrails> {
       appBar: AppBar(title: Text(LocaleKeys.your_trails.tr())),
       body: SafeArea(
         bottom: false,
-        child: FutureBuilder<(List<ShortTrail>, Map<int, String>)>(
+        child: FutureBuilder<(List<ShortTrail>, Map<int, Category>)>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.hasError) {

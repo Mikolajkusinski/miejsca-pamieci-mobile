@@ -11,7 +11,7 @@ import 'package:memo_places_mobile/services/places_repository.dart';
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => 'token';
+  Future<String?> currentIdToken() async => 'token';
 
   @override
   bool get isConfigured => true;
@@ -77,7 +77,7 @@ void main() {
       expect(seen!.queryParameters[r'$filter'], 'userId eq 3');
     });
 
-    test('getById parses the detail DTO and resolves category values',
+    test('getById parses the detail DTO and resolves categories',
         () async {
       final repo = repositoryWith((request) async {
         if (request.url.path.contains('types') ||
@@ -95,9 +95,9 @@ void main() {
       expect(place.placeName, 'Fort VII');
       expect(place.lat, 52.417);
       expect(place.user, 3);
-      expect(place.typeValue, 'fortification');
-      expect(place.sortofValue, 'existing');
-      expect(place.periodValue, 'worldwar2');
+      expect(place.typeCategory?.name, 'Fortification');
+      expect(place.sortofCategory?.name, 'Existing');
+      expect(place.periodCategory?.name, 'WWII');
       expect(place.wikiLink, 'https://en.wikipedia.org/wiki/Fort_VII');
       expect(place.topicLink, '');
       expect(place.creationDate, '2024-05-12');

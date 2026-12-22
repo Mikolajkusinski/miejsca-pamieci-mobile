@@ -2,9 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:memo_places_mobile/ObjectDetailsWidgets/slider_with_dots.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/place.dart';
 import 'package:memo_places_mobile/Objects/trail.dart';
-import 'package:memo_places_mobile/api_constants.dart';
 import 'package:memo_places_mobile/shared/safe_url.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
@@ -13,9 +14,10 @@ import 'package:url_launcher/url_launcher.dart';
 /// Everything the detail surfaces render beyond the title, resolved from
 /// the detail endpoints (the list DTOs carry only ids).
 class MemoryDetail {
-  final String periodValue;
-  final String typeValue;
-  final String? sortofValue;
+  final Category? period;
+  final Category? type;
+  final Category? sortof;
+  final Moderation moderation;
   final String description;
   final String wikiLink;
   final String topicLink;
@@ -23,20 +25,22 @@ class MemoryDetail {
   final LatLng? focus;
 
   const MemoryDetail({
-    required this.periodValue,
-    required this.typeValue,
+    required this.period,
+    required this.type,
+    required this.moderation,
     required this.description,
     required this.wikiLink,
     required this.topicLink,
     required this.images,
-    this.sortofValue,
+    this.sortof,
     this.focus,
   });
 
   factory MemoryDetail.fromPlace(Place place) => MemoryDetail(
-        periodValue: place.periodValue,
-        typeValue: place.typeValue,
-        sortofValue: place.sortofValue,
+        period: place.periodCategory,
+        type: place.typeCategory,
+        moderation: place.moderation,
+        sortof: place.sortofCategory,
         description: place.description,
         wikiLink: place.wikiLink,
         topicLink: place.topicLink,
@@ -45,8 +49,9 @@ class MemoryDetail {
       );
 
   factory MemoryDetail.fromTrail(Trail trail) => MemoryDetail(
-        periodValue: trail.periodValue,
-        typeValue: trail.typeValue,
+        period: trail.periodCategory,
+        type: trail.typeCategory,
+        moderation: trail.moderation,
         description: trail.description,
         wikiLink: trail.wikiLink,
         topicLink: trail.topicLink,
@@ -66,7 +71,8 @@ class MemoryDetailContent extends StatelessWidget {
     final focus = detail.focus;
     if (focus == null) return;
     final url = Uri.parse(
-        ApiConstants.googleSearchByLatLng(focus.latitude, focus.longitude));
+        'https://www.google.com/maps/search/?api=1'
+        '&query=${focus.latitude},${focus.longitude}');
     if (await canLaunchUrl(url)) {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     } else {
@@ -102,23 +108,58 @@ class MemoryDetailContent extends StatelessWidget {
     );
   }
 
+  Widget _rejection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final comment = detail.moderation.rejectionComment;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: scheme.onErrorContainer),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${detail.moderation.statusLabel}: '
+              '${detail.moderation.reasonLabel}',
+              style: textTheme.titleSmall!
+                  .copyWith(color: scheme.onErrorContainer),
+            ),
+            if (comment != null && comment.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(comment),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final language = Localizations.localeOf(context).languageCode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (detail.moderation.isRejected) ...[
+          _rejection(context),
+          const SizedBox(height: 16),
+        ],
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (detail.periodValue.isNotEmpty)
-              _chip(context, detail.periodValue.tr(), primary: true),
-            if (detail.typeValue.isNotEmpty)
-              _chip(context, detail.typeValue.tr(), primary: false),
-            if (detail.sortofValue != null &&
-                detail.sortofValue!.isNotEmpty)
-              _chip(context, detail.sortofValue!.tr(), primary: false),
+            if (detail.period case final period?)
+              _chip(context, period.label(language), primary: true),
+            if (detail.type case final type?)
+              _chip(context, type.label(language), primary: false),
+            if (detail.sortof case final sortof?)
+              _chip(context, sortof.label(language), primary: false),
           ],
         ),
         const SizedBox(height: 16),

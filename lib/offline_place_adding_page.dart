@@ -12,8 +12,12 @@ import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 class OfflinePlaceAddingPage extends StatefulWidget {
   final LocationService locationService;
 
+  final String owner;
+
   const OfflinePlaceAddingPage(
-      {super.key, this.locationService = const LocationService()});
+      {super.key,
+      required this.owner,
+      this.locationService = const LocationService()});
 
   @override
   State<OfflinePlaceAddingPage> createState() => _OfflinePlaceAddingPageState();
@@ -88,7 +92,7 @@ class _OfflinePlaceAddingPageState extends State<OfflinePlaceAddingPage> {
                         label: Text(LocaleKeys.add_place.tr()),
                       ),
                     const SizedBox(height: 16),
-                    const Expanded(child: OfflinePlacesList()),
+                    Expanded(child: OfflinePlacesList(owner: widget.owner)),
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
                       onPressed: () {

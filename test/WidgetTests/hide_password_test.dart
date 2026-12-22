@@ -51,17 +51,15 @@ void main() {
   });
 
   group('PasswordRules', () {
-    test('matches the legacy sign-up regex semantics', () {
-      expect(const PasswordRules('Abcdef1!').allMet, isTrue);
+    test('follows the Cognito password policy', () {
+      expect(const PasswordRules('Abcdef12').allMet, isTrue,
+          reason: 'no symbol required');
       expect(const PasswordRules('abcdef1!').upper, isFalse);
       expect(const PasswordRules('ABCDEF1!').lower, isFalse);
       expect(const PasswordRules('Abcdefg!').digit, isFalse);
-      expect(const PasswordRules('Abcdefg1').symbol, isFalse);
       expect(const PasswordRules('Ab1!').length, isFalse);
       // Spaces are banned even when everything else matches.
       expect(const PasswordRules('Abcde f1!').length, isFalse);
-      // Underscore is \w, not a symbol — parity with the old regex.
-      expect(const PasswordRules('Abcdefg1_').symbol, isFalse);
     });
   });
 }

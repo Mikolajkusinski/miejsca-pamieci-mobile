@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:memo_places_mobile/Objects/period.dart';
-import 'package:memo_places_mobile/Objects/sortof.dart';
-import 'package:memo_places_mobile/Objects/type.dart';
+import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/forms/image_picker_grid.dart';
 import 'package:memo_places_mobile/forms/place_form_fields.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 
 FormCatalogs _catalogs() => FormCatalogs(
-      types: [Type(id: 1, name: 't', value: 'type_bunker', order: 1)],
-      sortofs: [Sortof(id: 1, name: 's', value: 'sortof_war', order: 1)],
-      periods: [Period(id: 1, name: 'p', value: 'period_ww2', order: 1)],
+      types: [const Category(id: 1, name: 't', order: 1)],
+      sortofs: [const Category(id: 1, name: 's', order: 1)],
+      periods: [const Category(id: 1, name: 'p', order: 1)],
     );
 
 Widget _wrap(Widget child) => MaterialApp(

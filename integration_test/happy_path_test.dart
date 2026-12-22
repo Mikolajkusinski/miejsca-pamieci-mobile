@@ -14,6 +14,7 @@ import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
 import 'package:memo_places_mobile/services/location_service.dart';
+import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
 import 'package:memo_places_mobile/services/trails_repository.dart';
@@ -54,7 +55,7 @@ String _fakeJwt() {
 
 class StubAuthService implements AuthService {
   @override
-  Future<String?> currentAccessToken() async => _fakeJwt();
+  Future<String?> currentIdToken() async => _fakeJwt();
 
   @override
   bool get isConfigured => true;
@@ -127,7 +128,7 @@ const _sortofs = [
   {'id': 1, 'name': 'martyrdom', 'value': 'sortof_martyrdom', 'order': 1},
 ];
 const _periods = [
-  {'id': 6, 'name': 'ww2', 'value': 'period_ww2', 'order': 1},
+  {'id': 6, 'name': 'II wojna światowa', 'nameEn': 'World War II', 'value': 'period_ww2', 'order': 1},
 ];
 
 http.Response _json(Object body) => http.Response(jsonEncode(body), 200,
@@ -154,8 +155,6 @@ void main() {
     // Seeded session — stands in for Cognito sign-in until the pool exists.
     final sessionStore = SessionStore(InMemorySecureStore());
     await sessionStore.save(Session(
-      accessToken: _fakeJwt(),
-      refreshToken: 'refresh',
       user: User(id: 3, username: 'Explorer', email: 'explorer@example.com'),
     ));
 
@@ -182,6 +181,9 @@ void main() {
                 create: (context) => PlacesRepository(
                     context.read<ApiClient>(),
                     context.read<CatalogRepository>())),
+            Provider<OfflineSyncService>(
+                create: (context) =>
+                    OfflineSyncService(context.read<PlacesRepository>())),
             Provider<TrailsRepository>(
                 create: (context) => TrailsRepository(
                     context.read<ApiClient>(),
@@ -225,6 +227,6 @@ void main() {
 
     expect(find.text('Nazi concentration camp memorial site in Poznań.'),
         findsOneWidget);
-    expect(find.text('period_ww2'), findsOneWidget);
+    expect(find.text('World War II'), findsOneWidget);
   });
 }

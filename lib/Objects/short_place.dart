@@ -1,3 +1,5 @@
+import 'package:memo_places_mobile/Objects/moderation.dart';
+
 class ShortPlace {
   final int id;
   final String placeName;
@@ -9,7 +11,7 @@ class ShortPlace {
   final int sortof;
   final int type;
   final int period;
-  final bool verified;
+  final Moderation moderation;
 
   ShortPlace({
     required this.id,
@@ -21,7 +23,7 @@ class ShortPlace {
     required this.sortof,
     required this.type,
     required this.period,
-    required this.verified,
+    required this.moderation,
     this.username = '',
   });
 
@@ -37,7 +39,7 @@ class ShortPlace {
       sortof: (json['sortofId'] as num).toInt(),
       type: (json['typeId'] as num).toInt(),
       period: (json['periodId'] as num).toInt(),
-      verified: json['verified'] as bool? ?? false,
+      moderation: Moderation.fromJson(json),
     );
   }
 }

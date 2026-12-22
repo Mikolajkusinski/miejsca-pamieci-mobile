@@ -1,3 +1,6 @@
+import 'package:memo_places_mobile/Objects/category.dart';
+import 'package:memo_places_mobile/Objects/moderation.dart';
+
 class Place {
   final int id;
   final String placeName;
@@ -8,15 +11,15 @@ class Place {
   final int user;
   final String username;
   final int sortof;
-  final String sortofValue;
+  final Category? sortofCategory;
   final int type;
-  final String typeValue;
+  final Category? typeCategory;
   final int period;
-  final String periodValue;
+  final Category? periodCategory;
   final String topicLink;
   final String wikiLink;
   List<String>? images;
-  final bool verified;
+  final Moderation moderation;
 
   Place({
     required this.id,
@@ -26,27 +29,26 @@ class Place {
     required this.lng,
     required this.lat,
     required this.user,
-    required this.verified,
+    required this.moderation,
     required this.sortof,
     required this.type,
     required this.period,
     this.username = '',
-    this.sortofValue = '',
-    this.typeValue = '',
-    this.periodValue = '',
+    this.sortofCategory,
+    this.typeCategory,
+    this.periodCategory,
     this.topicLink = '',
     this.wikiLink = '',
     this.images,
   });
 
-  /// Parses the .NET PlaceDetailDto. Category display values are resolved
-  /// from the lookup tables (id → localization key) because the DTO only
-  /// carries ids.
+  /// Parses the .NET PlaceDetailDto. Categories are resolved from the
+  /// lookup tables because the DTO only carries ids.
   factory Place.fromJson(
     Map<String, dynamic> json, {
-    Map<int, String> typeValues = const {},
-    Map<int, String> sortofValues = const {},
-    Map<int, String> periodValues = const {},
+    Map<int, Category> types = const {},
+    Map<int, Category> sortofs = const {},
+    Map<int, Category> periods = const {},
   }) {
     final typeId = (json['typeId'] as num).toInt();
     final sortofId = (json['sortofId'] as num).toInt();
@@ -62,19 +64,19 @@ class Place {
       lat: (json['lat'] as num).toDouble(),
       user: (json['userId'] as num?)?.toInt() ?? 0,
       sortof: sortofId,
-      sortofValue: sortofValues[sortofId] ?? '',
+      sortofCategory: sortofs[sortofId],
       type: typeId,
-      typeValue: typeValues[typeId] ?? '',
+      typeCategory: types[typeId],
       period: periodId,
-      periodValue: periodValues[periodId] ?? '',
+      periodCategory: periods[periodId],
       topicLink: json['topicLink'] as String? ?? '',
       wikiLink: json['wikiLink'] as String? ?? '',
-      verified: json['verified'] as bool? ?? false,
+      moderation: Moderation.fromJson(json),
       images: images == null
           ? null
           : [
               for (final image in images)
-                (image as Map<String, dynamic>)['url'] as String
+                (image as Map<String, dynamic>)['url'] as String,
             ],
     );
   }
