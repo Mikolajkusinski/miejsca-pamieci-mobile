@@ -3,9 +3,6 @@
 // ignore_for_file: constant_identifier_names
 
 abstract class  LocaleKeys {
-  static const distance = 'distance';
-  static const stop_save = 'stop_save';
-  static const start = 'start';
   static const message_sent_succes = 'message_sent_succes';
   static const message = 'message';
   static const enter_message = 'enter_message';
@@ -36,7 +33,6 @@ abstract class  LocaleKeys {
   static const google_maps_error = 'google_maps_error';
   static const description = 'description';
   static const succes_place_edited = 'succes_place_edited';
-  static const show_google_maps = 'show_google_maps';
   static const sign_up = 'sign_up';
   static const sign_in = 'sign_in';
   static const sign_out = 'sign_out';
@@ -71,8 +67,6 @@ abstract class  LocaleKeys {
   static const your_places = 'your_places';
   static const no_place_added = 'no_place_added';
   static const contact_us = 'contact_us';
-  static const welcome = 'welcome';
-  static const continue_btn = 'continue_btn';
   static const place_added_succes = 'place_added_succes';
   static const delete = 'delete';
   static const edit = 'edit';
@@ -99,8 +93,6 @@ abstract class  LocaleKeys {
   static const invalid_email = 'invalid_email';
   static const invalid_link = 'invalid_link';
   static const image_too_large = 'image_too_large';
-  static const search_places = 'search_places';
-  static const add_place_here = 'add_place_here';
   static const record_trail = 'record_trail';
   static const distance_away = 'distance_away';
   static const map_load_failed = 'map_load_failed';
@@ -145,5 +137,42 @@ abstract class  LocaleKeys {
   static const rejection_insufficient_description = 'rejection_insufficient_description';
   static const rejection_wrong_location = 'rejection_wrong_location';
   static const rejection_other = 'rejection_other';
+  static const go_to_map = 'go_to_map';
+  static const search = 'search';
+  static const no_results = 'no_results';
+  static const filters = 'filters';
+  static const filter_all = 'filter_all';
+  static const filter_type = 'filter_type';
+  static const filter_sortof = 'filter_sortof';
+  static const filter_period = 'filter_period';
+  static const clear = 'clear';
+  static const show_on_map = 'show_on_map';
+  static const close = 'close';
+  static const back = 'back';
+  static const previous_photo = 'previous_photo';
+  static const next_photo = 'next_photo';
+  static const unverified_place = 'unverified_place';
+  static const unverified_trail = 'unverified_trail';
+  static const added_on = 'added_on';
+  static const trail = 'trail';
+  static const trail_length = 'trail_length';
+  static const open_google_maps = 'open_google_maps';
+  static const wikipedia = 'wikipedia';
+  static const related_link = 'related_link';
+  static const add_to_map = 'add_to_map';
+  static const menu = 'menu';
+  static const zoom_in = 'zoom_in';
+  static const zoom_out = 'zoom_out';
+  static const my_location = 'my_location';
+  static const record_hint = 'record_hint';
+  static const record_start = 'record_start';
+  static const record_finish = 'record_finish';
+  static const record_discard = 'record_discard';
+  static const record_discard_title = 'record_discard_title';
+  static const record_discard_info = 'record_discard_info';
+  static const recording = 'recording';
+  static const time = 'time';
+  static const distance_label = 'distance_label';
+  static const map_language_restart = 'map_language_restart';
 
 }

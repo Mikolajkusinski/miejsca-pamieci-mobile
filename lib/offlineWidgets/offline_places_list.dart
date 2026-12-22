@@ -100,7 +100,7 @@ class _OfflinePlacesListState extends State<OfflinePlacesList> {
                   SlidableAction(
                     onPressed: (_) => _confirmDelete(place),
                     backgroundColor: Theme.of(context).colorScheme.error,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onError,
                     icon: Icons.delete_outlined,
                     label: LocaleKeys.delete.tr(),
                   ),

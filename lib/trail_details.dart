@@ -63,7 +63,6 @@ class _TrailDetailsState extends State<TrailDetails> {
                 return const Center(child: CircularProgressIndicator());
               }
               return SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
                 child:
                     MemoryDetailContent(detail: MemoryDetail.fromTrail(trail)),
               );

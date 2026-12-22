@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// and pass it as [initialMode].
 class ThemeProvider with ChangeNotifier {
   ThemeProvider({ThemeMode initialMode = ThemeMode.system})
-      : _themeMode = initialMode;
+    : _themeMode = initialMode;
 
   static const prefsKey = 'themeMode';
 
@@ -29,12 +29,6 @@ class ThemeProvider with ChangeNotifier {
     _themeMode = mode;
     notifyListeners();
     _persist(mode);
-  }
-
-  /// system → light → dark → system.
-  void cycleThemeMode() {
-    const order = ThemeMode.values; // [system, light, dark]
-    setThemeMode(order[(order.indexOf(_themeMode) + 1) % order.length]);
   }
 
   Future<void> _persist(ThemeMode mode) async {

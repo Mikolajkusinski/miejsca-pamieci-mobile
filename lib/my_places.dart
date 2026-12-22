@@ -139,14 +139,14 @@ class _MyPlacesState extends State<MyPlaces> {
                       onPressed: (_) => _confirmEdit(place),
                       backgroundColor:
                           Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       icon: Icons.edit_location_alt_outlined,
                       label: LocaleKeys.edit.tr(),
                     ),
                     SlidableAction(
                       onPressed: (_) => _confirmDelete(place),
                       backgroundColor: Theme.of(context).colorScheme.error,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onError,
                       icon: Icons.delete_outlined,
                       label: LocaleKeys.delete.tr(),
                     ),

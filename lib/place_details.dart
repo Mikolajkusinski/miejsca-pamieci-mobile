@@ -63,7 +63,6 @@ class _PlaceDetailsState extends State<PlaceDetails> {
                 return const Center(child: CircularProgressIndicator());
               }
               return SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
                 child:
                     MemoryDetailContent(detail: MemoryDetail.fromPlace(place)),
               );

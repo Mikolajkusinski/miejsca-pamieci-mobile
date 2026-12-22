@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/moderation.dart';
 import 'package:memo_places_mobile/Objects/place.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
+import 'package:memo_places_mobile/Objects/trail.dart';
 import 'package:memo_places_mobile/Objects/user.dart';
+import 'package:memo_places_mobile/map/map_islands.dart';
 import 'package:memo_places_mobile/map/map_shell.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
@@ -35,8 +39,10 @@ class StubAuthService implements AuthService {
       throw UnimplementedError('${invocation.memberName}');
 }
 
-ApiClient _emptyApi() => ApiClient(StubAuthService(),
-    inner: MockClient((_) async => http.Response('[]', 200)));
+ApiClient _emptyApi() => ApiClient(
+  StubAuthService(),
+  inner: MockClient((_) async => http.Response('[]', 200)),
+);
 
 final _stubPlace = ShortPlace(
   id: 7,
@@ -51,37 +57,60 @@ final _stubPlace = ShortPlace(
   moderation: const Moderation(ModerationStatus.verified),
 );
 
+final _stubTrail = ShortTrail(
+  id: 3,
+  trailName: 'Szlak fortów',
+  creationDate: '2024-05-12',
+  user: 1,
+  type: 2,
+  period: 1,
+  moderation: const Moderation(ModerationStatus.verified),
+  coordinates: const [LatLng(52.4, 16.9), LatLng(52.5, 16.9)],
+);
+
+class StubCatalogRepository extends CatalogRepository {
+  StubCatalogRepository() : super(_emptyApi());
+
+  @override
+  Future<List<Category>> getTypes() async => const [
+    Category(id: 1, name: 'Istniejące', order: 1),
+    Category(id: 2, name: 'Nieistniejące', order: 2),
+  ];
+}
+
 class StubPlacesRepository extends PlacesRepository {
-  StubPlacesRepository()
-      : super(_emptyApi(), CatalogRepository(_emptyApi()));
+  StubPlacesRepository() : super(_emptyApi(), CatalogRepository(_emptyApi()));
 
   @override
   Future<List<ShortPlace>> getAll() async => [_stubPlace];
 
   @override
   Future<Place> getById(int id) async => Place(
-        id: id,
-        placeName: 'Fort VII',
-        description: 'A place of memory.',
-        creationDate: '2024-05-12',
-        lng: 16.9,
-        lat: 52.4,
-        user: 1,
-        moderation: const Moderation(ModerationStatus.verified),
-        sortof: 1,
-        type: 1,
-        period: 1,
-        periodCategory: const Category(id: 6, name: 'WWII', order: 1),
-        images: const [],
-      );
+    id: id,
+    placeName: 'Fort VII',
+    description: 'A place of memory.',
+    creationDate: '2024-05-12',
+    lng: 16.9,
+    lat: 52.4,
+    user: 1,
+    moderation: const Moderation(ModerationStatus.verified),
+    sortof: 1,
+    type: 1,
+    period: 1,
+    periodCategory: const Category(id: 6, name: 'WWII', order: 1),
+    images: const [],
+  );
 }
 
 class StubTrailsRepository extends TrailsRepository {
-  StubTrailsRepository()
-      : super(_emptyApi(), CatalogRepository(_emptyApi()));
+  StubTrailsRepository() : super(_emptyApi(), CatalogRepository(_emptyApi()));
 
   @override
-  Future<List<ShortTrail>> getAll() async => [];
+  Future<List<ShortTrail>> getAll() async => [_stubTrail];
+
+  @override
+  Future<Trail> getById(int id) =>
+      throw StateError('The list already has the routes');
 }
 
 class StubSessionStore extends SessionStore {
@@ -104,29 +133,33 @@ final _session = Session(
   user: User(id: 1, username: 'Miko', email: 'miko@example.com'),
 );
 
-Widget _shell({Session? session}) {
+Widget _shell({Session? session, bool showWelcome = false}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
       Provider<SessionStore>.value(value: StubSessionStore(session)),
-      Provider<CatalogRepository>(
-          create: (_) => CatalogRepository(_emptyApi())),
+      Provider<CatalogRepository>(create: (_) => StubCatalogRepository()),
       Provider<PlacesRepository>(create: (_) => StubPlacesRepository()),
       Provider<OfflineSyncService>(
-          create: (context) =>
-              OfflineSyncService(context.read<PlacesRepository>())),
+        create: (context) =>
+            OfflineSyncService(context.read<PlacesRepository>()),
+      ),
       Provider<TrailsRepository>(create: (_) => StubTrailsRepository()),
     ],
-    child: const MaterialApp(
+    child: MaterialApp(
       home: MapShell(
-        locationService: DeniedForeverLocationService(),
-        mapOverride: SizedBox.expand(),
+        showWelcome: showWelcome,
+        locationService: const DeniedForeverLocationService(),
+        mapOverride: const SizedBox.expand(),
       ),
     ),
   );
 }
 
 void main() {
+  // The app's localization delegates do this.
+  setUpAll(initializeDateFormatting);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
@@ -134,48 +167,130 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(
-        const MethodChannel('PonnamKarthik/fluttertoast'), (_) async => true);
+      const MethodChannel('PonnamKarthik/fluttertoast'),
+      (_) async => true,
+    );
   });
 
-  testWidgets('renders top bar and FABs; guests see no add FAB',
-      (tester) async {
+  testWidgets('guests see the map controls and are sent to sign in to add', (
+    tester,
+  ) async {
     await tester.pumpWidget(_shell());
     await tester.pumpAndSettle();
 
-    expect(find.text(LocaleKeys.search_places), findsOneWidget);
-    expect(find.byIcon(Icons.my_location), findsOneWidget);
-    expect(find.byIcon(Icons.brightness_auto), findsOneWidget);
-    expect(find.byIcon(Icons.add), findsNothing);
+    expect(find.text(LocaleKeys.search), findsOneWidget);
+    expect(find.byType(MapControls), findsOneWidget);
+    expect(find.text(LocaleKeys.sign_in), findsOneWidget);
+    expect(find.text(LocaleKeys.add_to_map), findsOneWidget);
     // Permanently denied location shows guidance, not a spinner.
-    expect(find.text(LocaleKeys.permissions_permanently_denied),
-        findsOneWidget);
+    expect(
+      find.text(LocaleKeys.permissions_permanently_denied),
+      findsOneWidget,
+    );
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
-  testWidgets('signed-in users get the add FAB', (tester) async {
+  testWidgets('signed-in users choose between a place and a trail', (
+    tester,
+  ) async {
     await tester.pumpWidget(_shell(session: _session));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.add), findsOneWidget);
-    // Avatar shows the user initial.
     expect(find.text('M'), findsOneWidget);
+    await tester.tap(find.text(LocaleKeys.add_to_map));
+    await tester.pumpAndSettle();
+    expect(find.text(LocaleKeys.add_place), findsOneWidget);
+    expect(find.text(LocaleKeys.record_trail), findsOneWidget);
   });
 
-  testWidgets('selecting a place from search opens the Memory Sheet at peek',
-      (tester) async {
+  testWidgets('search finds places and trails', (tester) async {
     await tester.pumpWidget(_shell());
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'fort');
     await tester.pumpAndSettle();
-    expect(find.text('Fort VII'), findsOneWidget);
+    expect(find.text('Fort VII', findRichText: true), findsOneWidget);
+    expect(find.text('Szlak fortów', findRichText: true), findsOneWidget);
 
-    await tester.tap(find.text('Fort VII'));
+    await tester.enterText(find.byType(TextField), 'nothing like that');
+    await tester.pumpAndSettle();
+    expect(find.text(LocaleKeys.no_results), findsOneWidget);
+  });
+
+  testWidgets('the map controls stay in place while the sheet is open', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_shell());
+    await tester.pumpAndSettle();
+    final controls = tester.getRect(find.byType(MapControls));
+
+    await tester.enterText(find.byType(TextField), 'fort');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fort VII', findRichText: true));
     await tester.pumpAndSettle();
 
     expect(find.byType(DraggableScrollableSheet), findsOneWidget);
     expect(find.text('Fort VII'), findsOneWidget);
-    // The detail loaded: period chip is rendered.
     expect(find.text('WWII'), findsOneWidget);
+    expect(tester.getRect(find.byType(MapControls)), controls);
+
+    await tester.tap(find.byTooltip(LocaleKeys.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(DraggableScrollableSheet), findsNothing);
+    expect(tester.getRect(find.byType(MapControls)), controls);
+
+    // Searching works again after a result was chosen.
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'szlak');
+    await tester.pumpAndSettle();
+    expect(find.text('Szlak fortów', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('dragging the sheet down closes it', (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'fort');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fort VII', findRichText: true));
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.text('Fort VII'), const Offset(0, 500), 1500);
+    await tester.pumpAndSettle();
+    expect(find.byType(DraggableScrollableSheet), findsNothing);
+  });
+
+  testWidgets('filters limit places and trails, and the badge counts them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_shell());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(LocaleKeys.filters));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nieistniejące'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(LocaleKeys.show_on_map));
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'fort');
+    await tester.pumpAndSettle();
+    expect(find.text('Szlak fortów', findRichText: true), findsOneWidget);
+    expect(find.text('Fort VII', findRichText: true), findsNothing);
+  });
+
+  testWidgets('the introduction shows once and then gives way to the map', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_shell(showWelcome: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(MapControls), findsNothing);
+    expect(find.text(LocaleKeys.permissions_permanently_denied), findsNothing);
+
+    await tester.tap(find.text(LocaleKeys.go_to_map));
+    await tester.pumpAndSettle();
+    expect(find.byType(MapControls), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('welcomePageDisplayed'), isTrue);
   });
 }

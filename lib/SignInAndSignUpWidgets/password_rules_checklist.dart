@@ -48,7 +48,7 @@ class PasswordRulesChecklist extends StatelessWidget {
                 Icon(
                   met ? Icons.check_circle : Icons.radio_button_unchecked,
                   size: 16,
-                  color: met ? AppColors.success : scheme.onSurfaceVariant,
+                  color: met ? TerraColors.of(context).success : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
                 Text(label,

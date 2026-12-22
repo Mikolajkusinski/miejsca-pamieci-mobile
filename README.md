@@ -4,7 +4,7 @@ Android and iPhone app for [Miejsca Pamięci](https://github.com/Mikolajkusinski
 
 What it does today:
 
-- map of places and trails with search and details
+- map of places and trails in the web app's colours, with clusters, filters, search and details
 - adding, editing and deleting your own places, with up to three photos
 - recording a trail with GPS
 - saving places without a connection and sending them later (Profile → Waiting to be sent)
@@ -41,6 +41,12 @@ Settings are read at build time from the `env/*.json` file:
 | `SENTRY_DSN` | Crash reports, only when `PROD` is `true`. |
 
 Restrict the Google Maps keys in Google Cloud: Android by package name `pl.memoryplaces.mobile` and signing certificate SHA-1, iOS by bundle id `pl.memoryplaces.mobile`.
+
+## Map
+
+The map colours are in `lib/assets/map_styles/terra_{light,dark}.json`. They follow `docs/google-maps/` in the web repository, but in the older JSON format: the Flutter map can't choose the dark style of a map ID, and a map ID is billed on phones.
+
+Trail routes come with the trail list, so the API must be a version that returns `coordinates` there. With an older one trails are missing from the map.
 
 ## Translations
 
@@ -100,8 +106,8 @@ versionName `1.2.3` / versionCode `45`. Every store upload needs a higher
 **Store submission checklist** (owner actions, once per release cycle):
 - Rotate/restrict Google Maps API keys (see "Configuration" above).
 - Launcher icons: regenerate with `dart run flutter_launcher_icons` after
-  changing `lib/assets/images/app_logo.png` (keep it 1024×1024; iOS alpha is
-  stripped automatically).
+  changing the files in `lib/assets/launcher/` (keep them 1024×1024; iOS alpha
+  is stripped automatically).
 - Screenshots: map light/dark, memory sheet, trail recording.
 - Privacy policy URL (coordinate with the web team) — required by both stores.
 - Play Data Safety form: location — collected, not shared, app functionality;

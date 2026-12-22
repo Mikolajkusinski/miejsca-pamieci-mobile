@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:memo_places_mobile/map/terra_map.dart';
 
 /// Non-interactive 120 px mini-map showing the chosen position — replaces
 /// raw lat/lng text in the form headers.
@@ -20,15 +21,10 @@ class LocationPreview extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             IgnorePointer(
-              child: GoogleMap(
+              child: TerraMap(
                 initialCameraPosition:
                     CameraPosition(target: position, zoom: 15),
-                liteModeEnabled:
-                    defaultTargetPlatform == TargetPlatform.android,
-                myLocationButtonEnabled: false,
-                zoomControlsEnabled: false,
-                compassEnabled: false,
-                mapToolbarEnabled: false,
+                liteMode: defaultTargetPlatform == TargetPlatform.android,
               ),
             ),
             Center(

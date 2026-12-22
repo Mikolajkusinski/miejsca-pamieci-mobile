@@ -7,6 +7,7 @@ import 'package:memo_places_mobile/internet_checker.dart';
 import 'package:memo_places_mobile/my_places.dart';
 import 'package:memo_places_mobile/my_trails.dart';
 import 'package:memo_places_mobile/pending_uploads_page.dart';
+import 'package:memo_places_mobile/services/app_language.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/data_service.dart';
 import 'package:memo_places_mobile/theme/theme_provider.dart';
@@ -57,7 +58,7 @@ class _ProfileState extends State<Profile> {
                     : null,
                 onTap: () async {
                   Navigator.pop(sheetContext);
-                  await context.setLocale(locale);
+                  await changeAppLanguage(context, locale);
                   if (mounted) setState(() {});
                 },
               ),
@@ -118,7 +119,7 @@ class _ProfileState extends State<Profile> {
             backgroundColor: scheme.primary,
             child: Text(
               user.username.isNotEmpty ? user.username[0].toUpperCase() : '?',
-              style: textTheme.titleLarge!.copyWith(color: Colors.white),
+              style: textTheme.titleLarge!.copyWith(color: scheme.onPrimary),
             ),
           ),
           const SizedBox(width: 16),

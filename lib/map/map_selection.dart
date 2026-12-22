@@ -6,8 +6,8 @@ import 'package:memo_places_mobile/Objects/short_trail.dart';
 sealed class MapSelection {
   const MapSelection();
 
-  /// Point the camera centres on when the sheet opens.
-  LatLng? get focus;
+  /// What the camera shows when the sheet opens.
+  List<LatLng> get points;
 
   String get title;
 }
@@ -18,7 +18,7 @@ class SelectedPlace extends MapSelection {
   const SelectedPlace(this.place);
 
   @override
-  LatLng get focus => LatLng(place.lat, place.lng);
+  List<LatLng> get points => [LatLng(place.lat, place.lng)];
 
   @override
   String get title => place.placeName;
@@ -26,12 +26,11 @@ class SelectedPlace extends MapSelection {
 
 class SelectedTrail extends MapSelection {
   final ShortTrail trail;
-  final List<LatLng> coordinates;
 
-  const SelectedTrail(this.trail, this.coordinates);
+  const SelectedTrail(this.trail);
 
   @override
-  LatLng? get focus => coordinates.isEmpty ? null : coordinates.first;
+  List<LatLng> get points => trail.coordinates;
 
   @override
   String get title => trail.trailName;

@@ -47,12 +47,12 @@
 
 ## Stage 2: Terra style and map
 
-- [ ] Mockups: welcome, map, filters, search, place sheet, trail sheet.
-- [ ] Theme tokens, Manrope everywhere, glass islands, 40 px minimum targets.
-- [ ] Pins, launcher icon and splash screen.
-- [ ] Terra map styles, clusters, translucent trails, verified and unverified pins, zoom limit.
-- [ ] Filters; search over places and trails; whole photos in the details sheet.
-- [ ] Trail routes without one request per trail (needs a list endpoint with coordinates, or loading only what is visible).
+- [x] Mockups: welcome, map, filters, search, place sheet, trail sheet.
+- [x] Theme tokens, Manrope everywhere, glass islands, 40 px minimum targets.
+- [x] Pins, launcher icon and splash screen.
+- [x] Terra map styles, clusters, translucent trails, verified and unverified pins, zoom limit.
+- [x] Filters; search over places and trails; whole photos in the details sheet.
+- [x] Trail routes without one request per trail (the API list now carries the routes: web repository, `feat/path-list-coordinates`).
 
 ## Stage 3: Adding and account
 
