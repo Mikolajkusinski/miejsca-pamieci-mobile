@@ -64,8 +64,8 @@
 
 ## Stage 4: Forum
 
-- [ ] Mockups: place list, place page, thread.
-- [ ] Threads, replies, likes, editing and deleting own entries, paging, category filter.
+- [x] Mockups: place list, place page, thread.
+- [x] Threads, replies, likes, editing and deleting own entries, paging, category filter.
 
 ## Stage 5: Store requirements (web repository and app)
 

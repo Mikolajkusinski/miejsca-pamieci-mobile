@@ -32,6 +32,7 @@ class MemoryDetail {
   /// A place has one point, a trail its whole route.
   final List<LatLng> points;
   final bool isTrail;
+  final bool forumOpen;
 
   const MemoryDetail({
     required this.period,
@@ -44,6 +45,7 @@ class MemoryDetail {
     required this.creationDate,
     required this.points,
     this.isTrail = false,
+    this.forumOpen = false,
     this.sortof,
   });
 
@@ -58,6 +60,7 @@ class MemoryDetail {
     images: [for (final image in place.images) image.url],
     creationDate: place.creationDate,
     points: [LatLng(place.lat, place.lng)],
+    forumOpen: place.forumOpen,
   );
 
   factory MemoryDetail.fromTrail(Trail trail) => MemoryDetail(
@@ -89,12 +92,14 @@ class MemoryDetailContent extends StatelessWidget {
 
   final String? title;
   final LatLng? userPosition;
+  final VoidCallback? onForum;
 
   const MemoryDetailContent({
     super.key,
     required this.detail,
     this.title,
     this.userPosition,
+    this.onForum,
   });
 
   Future<void> _openMaps() async {
@@ -257,7 +262,10 @@ class MemoryDetailContent extends StatelessWidget {
                       child: Text(
                         LocaleKeys.trail_length.tr(
                           namedArgs: {
-                            'distance': formatKm(context, lengthKm(detail.points)),
+                            'distance': formatKm(
+                              context,
+                              lengthKm(detail.points),
+                            ),
                           },
                         ),
                         style: textTheme.titleSmall,
@@ -270,8 +278,16 @@ class MemoryDetailContent extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(detail.description, style: textTheme.bodyMedium),
               ],
-              if (detail.points.isNotEmpty) ...[
+              if (detail.forumOpen && onForum != null) ...[
                 const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: onForum,
+                  icon: const Icon(Icons.forum_outlined),
+                  label: Text(LocaleKeys.forum_talks.tr()),
+                ),
+              ],
+              if (detail.points.isNotEmpty) ...[
+                SizedBox(height: detail.forumOpen && onForum != null ? 8 : 16),
                 OutlinedButton.icon(
                   onPressed: _openMaps,
                   icon: const Icon(Icons.directions),

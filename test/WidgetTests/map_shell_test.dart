@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+// Plurals need a language; the tests read the keys.
+// ignore: implementation_imports
+import 'package:easy_localization/src/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,13 +19,17 @@ import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/Objects/short_trail.dart';
 import 'package:memo_places_mobile/Objects/trail.dart';
 import 'package:memo_places_mobile/Objects/user.dart';
+import 'package:memo_places_mobile/forum/forum_page.dart';
+import 'package:memo_places_mobile/forum/forum_place_page.dart';
 import 'package:memo_places_mobile/map/map_islands.dart';
 import 'package:memo_places_mobile/map/map_shell.dart';
+import 'package:memo_places_mobile/map/memory_sheet.dart';
 import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
+import 'package:memo_places_mobile/services/forum_repository.dart';
 import 'package:memo_places_mobile/services/location_service.dart';
 import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
@@ -49,6 +56,18 @@ class StubAuthService implements AuthService {
 ApiClient _emptyApi() => ApiClient(
   StubAuthService(),
   inner: MockClient((_) async => http.Response('[]', 200)),
+);
+
+ApiClient _forumApi() => ApiClient(
+  StubAuthService(),
+  inner: MockClient(
+    (request) async => http.Response(
+      request.url.path.endsWith('/places')
+          ? '{"items": [], "total": 0, "asOf": "2026-12-26T10:00:00+00:00"}'
+          : '[]',
+      200,
+    ),
+  ),
 );
 
 final _stubPlace = ShortPlace(
@@ -103,12 +122,28 @@ class StubPlacesRepository extends PlacesRepository {
     lat: 52.4,
     user: 1,
     moderation: const Moderation(ModerationStatus.verified),
+    forumOpen: true,
     sortof: 1,
     type: 1,
     period: 1,
     periodCategory: const Category(id: 6, name: 'WWII', order: 1),
     images: const [],
   );
+}
+
+/// The list leaves out a place whose edit waits for a moderator.
+class WaitingPlacesRepository extends StubPlacesRepository {
+  /// Only its author and moderators can open it.
+  final bool allowed;
+
+  WaitingPlacesRepository({required this.allowed}) {
+    places = [];
+  }
+
+  @override
+  Future<Place> getById(int id) => allowed
+      ? super.getById(id)
+      : throw const ApiException('not found', 404);
 }
 
 class StubTrailsRepository extends TrailsRepository {
@@ -216,6 +251,7 @@ Widget _shell({
             OfflineSyncService(context.read<PlacesRepository>()),
       ),
       Provider<TrailsRepository>(create: (_) => StubTrailsRepository()),
+      Provider<ForumRepository>(create: (_) => ForumRepository(_forumApi())),
     ],
     child: MaterialApp(
       home: MapShell(
@@ -229,8 +265,11 @@ Widget _shell({
 }
 
 void main() {
-  // The app's localization delegates do this.
-  setUpAll(initializeDateFormatting);
+  setUpAll(() async {
+    // The app's localization delegates do this.
+    await initializeDateFormatting();
+    Localization.load(const Locale('en'));
+  });
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -308,6 +347,55 @@ void main() {
     accounts.answer.complete(const Account(id: 1, username: 'Zofia'));
     await tester.pumpAndSettle();
     expect(store.session, isNull);
+  });
+
+  testWidgets('the forum can end with a place on the map', (tester) async {
+    await tester.pumpWidget(_shell(session: _session));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(LocaleKeys.forum));
+    await tester.pumpAndSettle();
+    expect(find.byType(ForumPage), findsOneWidget);
+    Navigator.pop(tester.element(find.byType(ForumPage)), 7);
+    await tester.pumpAndSettle();
+    expect(find.byType(MemorySheet), findsOneWidget);
+
+    await tester.tap(find.text(LocaleKeys.forum_talks));
+    await tester.pumpAndSettle();
+    expect(find.byType(ForumPlacePage), findsOneWidget);
+  });
+
+  testWidgets('a place the map does not list is opened, or explained', (
+    tester,
+  ) async {
+    final toasts = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('PonnamKarthik/fluttertoast'),
+      (call) async {
+        toasts.add((call.arguments as Map?)?['msg']);
+        return true;
+      },
+    );
+    for (final allowed in [true, false]) {
+      await tester.pumpWidget(
+        _shell(
+          session: _session,
+          places: WaitingPlacesRepository(allowed: allowed),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(LocaleKeys.forum));
+      await tester.pumpAndSettle();
+      Navigator.pop(tester.element(find.byType(ForumPage)), 7);
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(MemorySheet),
+        allowed ? findsOneWidget : findsNothing,
+      );
+      expect(toasts, allowed ? isEmpty : [LocaleKeys.place_not_on_map]);
+      // Toasts have their own timer.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('offers to recover an unfinished recording', (tester) async {

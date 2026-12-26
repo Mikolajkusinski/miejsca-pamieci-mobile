@@ -71,6 +71,11 @@ class AppPage extends StatelessWidget {
   }
 }
 
+String errorMessage(Object? error) => switch (error) {
+  ApiException(:final message) => message,
+  _ => LocaleKeys.alert_error.tr(),
+};
+
 /// Why loading failed, with a way to try again.
 class LoadError extends StatelessWidget {
   final Object? error;
@@ -85,10 +90,7 @@ class LoadError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(switch (error) {
-            ApiException(:final message) => message,
-            _ => LocaleKeys.alert_error.tr(),
-          }, textAlign: TextAlign.center),
+          Text(errorMessage(error), textAlign: TextAlign.center),
           const SizedBox(height: 12),
           TextButton(onPressed: onRetry, child: Text(LocaleKeys.refresh.tr())),
         ],

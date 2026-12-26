@@ -25,11 +25,15 @@ class MemorySheet extends StatefulWidget {
   final LatLng? userPosition;
   final VoidCallback onClose;
 
+  /// Opens the conversations about the place.
+  final VoidCallback? onForum;
+
   const MemorySheet({
     super.key,
     required this.selection,
     required this.onClose,
     this.userPosition,
+    this.onForum,
   });
 
   @override
@@ -169,6 +173,7 @@ class _MemorySheetState extends State<MemorySheet> {
         detail: detail,
         title: widget.selection.title,
         userPosition: widget.userPosition,
+        onForum: widget.onForum,
       );
     }
     final error = _error;

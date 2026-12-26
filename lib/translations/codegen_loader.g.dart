@@ -230,7 +230,84 @@ class CodegenLoader extends AssetLoader{
   "faq5_a": "Ja, wenn Sie angemeldet sind und die App ohne Verbindung öffnen. Der Ort wird auf dem Telefon gespeichert und gesendet, sobald wieder Internet da ist.",
   "faq6_q": "Woher weiß ich, dass die Informationen stimmen?",
   "faq6_a": "Die Einträge stammen aus der Community und werden von Moderatoren geprüft. Eine Garantie für alle Angaben können wir nicht geben. Wenn Sie einen Fehler sehen, schreiben Sie uns.",
-  "add_trail": "Strecke hinzufügen"
+  "add_trail": "Strecke hinzufügen",
+  "forum": "Forum",
+  "forum_talks": "Gespräche im Forum",
+  "forum_search": "Ort suchen…",
+  "forum_places": {
+    "one": "{} Ort",
+    "other": "{} Orte"
+  },
+  "forum_threads": {
+    "one": "{} Thema",
+    "other": "{} Themen"
+  },
+  "forum_replies": {
+    "one": "{} Antwort",
+    "other": "{} Antworten"
+  },
+  "forum_likes": {
+    "one": "{} Gefällt mir",
+    "other": "{} Gefällt mir"
+  },
+  "forum_no_threads": "Noch keine Themen",
+  "forum_start": "Gespräch beginnen",
+  "forum_empty": "Noch hat niemand über diesen Ort geschrieben. Beginnen Sie das Gespräch!",
+  "forum_categories": "Kategorien",
+  "forum_all_places": "Alle Orte",
+  "forum_on_map": "Auf der Karte zeigen",
+  "place_not_on_map": "Dieser Ort kann gerade nicht auf der Karte gezeigt werden.",
+  "sort_by": "Sortierung",
+  "sort_active": "Zuletzt aktiv",
+  "sort_threads": "Meiste Themen",
+  "sort_name": "A–Z",
+  "sort_newest": "Neueste",
+  "sort_oldest": "Älteste",
+  "sort_popular": "Beliebteste",
+  "thread": "Thema",
+  "new_thread": "Neues Thema",
+  "edit_thread": "Thema bearbeiten",
+  "thread_about": "Über den Ort: {place}",
+  "thread_content": "Text",
+  "publish": "Veröffentlichen",
+  "thread_published": "Thema veröffentlicht",
+  "thread_saved": "Änderungen gespeichert",
+  "thread_deleted": "Thema gelöscht",
+  "thread_gone": "Dieses Thema ist nicht mehr verfügbar.",
+  "delete_thread_title": "Dieses Thema löschen?",
+  "delete_thread_info": "Auch alle Antworten verschwinden. Das lässt sich nicht rückgängig machen.",
+  "delete_reply_title": "Diese Antwort löschen?",
+  "reply_deleted": "Antwort gelöscht",
+  "badge_new": "Neu",
+  "badge_author": "Themenstarter",
+  "badge_moderator": "Moderator",
+  "deleted_user": "Gelöschter Benutzer",
+  "last_reply": "Antwort {time}",
+  "no_replies": "keine Antworten",
+  "like": "Gefällt mir",
+  "reply": "Antworten",
+  "write_reply": "Antwort schreiben…",
+  "edit_reply": "Antwort bearbeiten",
+  "sign_in_to_reply": "Zum Antworten anmelden",
+  "more_actions": "Weitere Aktionen",
+  "time_now": "jetzt",
+  "time_minutes": {
+    "one": "vor 1 Minute",
+    "other": "vor {} Minuten"
+  },
+  "time_hours": {
+    "one": "vor 1 Stunde",
+    "other": "vor {} Stunden"
+  },
+  "time_yesterday": "gestern",
+  "time_days": {
+    "one": "vor 1 Tag",
+    "other": "vor {} Tagen"
+  },
+  "time_weeks": {
+    "one": "vor 1 Woche",
+    "other": "vor {} Wochen"
+  }
 };
 static const Map<String,dynamic> _ru = {
   "message_sent_succes": "Сообщение успешно отправлено",
@@ -448,7 +525,100 @@ static const Map<String,dynamic> _ru = {
   "faq5_a": "Да, если вы вошли в аккаунт и открыли приложение без подключения. Место сохранится на телефоне и отправится, когда появится интернет.",
   "faq6_q": "Откуда известно, что информация достоверна?",
   "faq6_a": "Записи добавляют пользователи, а модераторы их проверяют. Однако мы не можем гарантировать точность всех данных. Если вы заметили ошибку, напишите нам.",
-  "add_trail": "Добавить маршрут"
+  "add_trail": "Добавить маршрут",
+  "forum": "Forum",
+  "forum_talks": "Обсуждения на форуме",
+  "forum_search": "Поиск места…",
+  "forum_places": {
+    "one": "{} место",
+    "few": "{} места",
+    "many": "{} мест",
+    "other": "{} места"
+  },
+  "forum_threads": {
+    "one": "{} тема",
+    "few": "{} темы",
+    "many": "{} тем",
+    "other": "{} темы"
+  },
+  "forum_replies": {
+    "one": "{} ответ",
+    "few": "{} ответа",
+    "many": "{} ответов",
+    "other": "{} ответа"
+  },
+  "forum_likes": {
+    "one": "{} отметка «Нравится»",
+    "few": "{} отметки «Нравится»",
+    "many": "{} отметок «Нравится»",
+    "other": "{} отметки «Нравится»"
+  },
+  "forum_no_threads": "Тем пока нет",
+  "forum_start": "Начните разговор",
+  "forum_empty": "Об этом месте ещё никто не писал. Начните разговор!",
+  "forum_categories": "Категории",
+  "forum_all_places": "Все места",
+  "forum_on_map": "Показать на карте",
+  "place_not_on_map": "Это место сейчас нельзя показать на карте.",
+  "sort_by": "Сортировка",
+  "sort_active": "Недавно активные",
+  "sort_threads": "Больше всего тем",
+  "sort_name": "По алфавиту",
+  "sort_newest": "Сначала новые",
+  "sort_oldest": "Сначала старые",
+  "sort_popular": "Популярные",
+  "thread": "Тема",
+  "new_thread": "Новая тема",
+  "edit_thread": "Изменить тему",
+  "thread_about": "О месте: {place}",
+  "thread_content": "Текст",
+  "publish": "Опубликовать",
+  "thread_published": "Тема опубликована",
+  "thread_saved": "Изменения сохранены",
+  "thread_deleted": "Тема удалена",
+  "thread_gone": "Эта тема больше недоступна.",
+  "delete_thread_title": "Удалить эту тему?",
+  "delete_thread_info": "Все ответы тоже исчезнут. Это нельзя отменить.",
+  "delete_reply_title": "Удалить этот ответ?",
+  "reply_deleted": "Ответ удалён",
+  "badge_new": "Новое",
+  "badge_author": "Автор темы",
+  "badge_moderator": "Модератор",
+  "deleted_user": "Удалённый пользователь",
+  "last_reply": "ответ {time}",
+  "no_replies": "нет ответов",
+  "like": "Нравится",
+  "reply": "Ответить",
+  "write_reply": "Напишите ответ…",
+  "edit_reply": "Изменение ответа",
+  "sign_in_to_reply": "Войдите, чтобы ответить",
+  "more_actions": "Другие действия",
+  "time_now": "сейчас",
+  "time_minutes": {
+    "one": "{} минуту назад",
+    "few": "{} минуты назад",
+    "many": "{} минут назад",
+    "other": "{} минуты назад"
+  },
+  "time_hours": {
+    "one": "{} час назад",
+    "few": "{} часа назад",
+    "many": "{} часов назад",
+    "other": "{} часа назад"
+  },
+  "time_yesterday": "вчера",
+  "time_days": {
+    "one": "{} день назад",
+    "few": "{} дня назад",
+    "many": "{} дней назад",
+    "other": "{} дня назад"
+  },
+  "time_weeks": {
+    "one": "{} неделю назад",
+    "few": "{} недели назад",
+    "many": "{} недель назад",
+    "other": "{} недели назад"
+  }
 };
 static const Map<String,dynamic> _pl = {
   "message_sent_succes": "Wiadomość wysłana pomyślnie",
@@ -666,7 +836,100 @@ static const Map<String,dynamic> _pl = {
   "faq5_a": "Tak, jeśli masz konto i uruchomisz aplikację bez połączenia. Miejsce zapisze się na telefonie i zostanie wysłane, gdy wróci internet.",
   "faq6_q": "Skąd wiadomo, że informacje są prawdziwe?",
   "faq6_a": "Wpisy dodaje społeczność, a moderatorzy je sprawdzają. Nie możemy jednak zagwarantować, że wszystkie dane są poprawne. Jeśli widzisz błąd, napisz do nas.",
-  "add_trail": "Dodaj szlak"
+  "add_trail": "Dodaj szlak",
+  "forum": "Forum",
+  "forum_talks": "Rozmowy na forum",
+  "forum_search": "Szukaj miejsca…",
+  "forum_places": {
+    "one": "{} miejsce",
+    "few": "{} miejsca",
+    "many": "{} miejsc",
+    "other": "{} miejsca"
+  },
+  "forum_threads": {
+    "one": "{} wątek",
+    "few": "{} wątki",
+    "many": "{} wątków",
+    "other": "{} wątki"
+  },
+  "forum_replies": {
+    "one": "{} odpowiedź",
+    "few": "{} odpowiedzi",
+    "many": "{} odpowiedzi",
+    "other": "{} odpowiedzi"
+  },
+  "forum_likes": {
+    "one": "{} polubienie",
+    "few": "{} polubienia",
+    "many": "{} polubień",
+    "other": "{} polubienia"
+  },
+  "forum_no_threads": "Brak wątków",
+  "forum_start": "Zacznij rozmowę",
+  "forum_empty": "Nikt jeszcze nie pisał o tym miejscu. Zacznij rozmowę!",
+  "forum_categories": "Kategorie",
+  "forum_all_places": "Wszystkie miejsca",
+  "forum_on_map": "Pokaż na mapie",
+  "place_not_on_map": "Tego miejsca nie można teraz pokazać na mapie.",
+  "sort_by": "Sortowanie",
+  "sort_active": "Ostatnio aktywne",
+  "sort_threads": "Najwięcej wątków",
+  "sort_name": "A–Z",
+  "sort_newest": "Najnowsze",
+  "sort_oldest": "Najstarsze",
+  "sort_popular": "Najpopularniejsze",
+  "thread": "Wątek",
+  "new_thread": "Nowy wątek",
+  "edit_thread": "Edytuj wątek",
+  "thread_about": "O miejscu: {place}",
+  "thread_content": "Treść",
+  "publish": "Opublikuj",
+  "thread_published": "Wątek opublikowany",
+  "thread_saved": "Zmiany zapisane",
+  "thread_deleted": "Wątek usunięty",
+  "thread_gone": "Ten wątek nie jest już dostępny.",
+  "delete_thread_title": "Usunąć ten wątek?",
+  "delete_thread_info": "Znikną też wszystkie odpowiedzi. Tego nie da się cofnąć.",
+  "delete_reply_title": "Usunąć tę odpowiedź?",
+  "reply_deleted": "Odpowiedź usunięta",
+  "badge_new": "Nowe",
+  "badge_author": "Autor wątku",
+  "badge_moderator": "Moderator",
+  "deleted_user": "Użytkownik usunięty",
+  "last_reply": "odpowiedź {time}",
+  "no_replies": "brak odpowiedzi",
+  "like": "Lubię",
+  "reply": "Odpowiedz",
+  "write_reply": "Napisz odpowiedź…",
+  "edit_reply": "Edycja odpowiedzi",
+  "sign_in_to_reply": "Zaloguj się, aby odpowiedzieć",
+  "more_actions": "Więcej działań",
+  "time_now": "teraz",
+  "time_minutes": {
+    "one": "minutę temu",
+    "few": "{} minuty temu",
+    "many": "{} minut temu",
+    "other": "{} minuty temu"
+  },
+  "time_hours": {
+    "one": "godzinę temu",
+    "few": "{} godziny temu",
+    "many": "{} godzin temu",
+    "other": "{} godziny temu"
+  },
+  "time_yesterday": "wczoraj",
+  "time_days": {
+    "one": "{} dzień temu",
+    "few": "{} dni temu",
+    "many": "{} dni temu",
+    "other": "{} dni temu"
+  },
+  "time_weeks": {
+    "one": "tydzień temu",
+    "few": "{} tygodnie temu",
+    "many": "{} tygodni temu",
+    "other": "{} tygodnie temu"
+  }
 };
 static const Map<String,dynamic> _en = {
   "message_sent_succes": "Message successfully sent",
@@ -884,7 +1147,84 @@ static const Map<String,dynamic> _en = {
   "faq5_a": "Yes, if you are signed in and open the app without a connection. The place is saved on your phone and sent when the internet is back.",
   "faq6_q": "How do I know the information is true?",
   "faq6_a": "Entries are added by the community and checked by moderators. We can’t guarantee that everything is correct, though. If you see a mistake, contact us.",
-  "add_trail": "Add trail"
+  "add_trail": "Add trail",
+  "forum": "Forum",
+  "forum_talks": "Forum conversations",
+  "forum_search": "Search places…",
+  "forum_places": {
+    "one": "{} place",
+    "other": "{} places"
+  },
+  "forum_threads": {
+    "one": "{} thread",
+    "other": "{} threads"
+  },
+  "forum_replies": {
+    "one": "{} reply",
+    "other": "{} replies"
+  },
+  "forum_likes": {
+    "one": "{} like",
+    "other": "{} likes"
+  },
+  "forum_no_threads": "No threads yet",
+  "forum_start": "Start a conversation",
+  "forum_empty": "Nobody has written about this place yet. Start the conversation!",
+  "forum_categories": "Categories",
+  "forum_all_places": "All places",
+  "forum_on_map": "Show on the map",
+  "place_not_on_map": "This place can't be shown on the map right now.",
+  "sort_by": "Sort by",
+  "sort_active": "Recently active",
+  "sort_threads": "Most threads",
+  "sort_name": "A–Z",
+  "sort_newest": "Newest",
+  "sort_oldest": "Oldest",
+  "sort_popular": "Most popular",
+  "thread": "Thread",
+  "new_thread": "New thread",
+  "edit_thread": "Edit thread",
+  "thread_about": "About: {place}",
+  "thread_content": "Text",
+  "publish": "Publish",
+  "thread_published": "Thread published",
+  "thread_saved": "Changes saved",
+  "thread_deleted": "Thread deleted",
+  "thread_gone": "This thread is no longer available.",
+  "delete_thread_title": "Delete this thread?",
+  "delete_thread_info": "All replies will disappear too. This can't be undone.",
+  "delete_reply_title": "Delete this reply?",
+  "reply_deleted": "Reply deleted",
+  "badge_new": "New",
+  "badge_author": "Thread author",
+  "badge_moderator": "Moderator",
+  "deleted_user": "Deleted user",
+  "last_reply": "reply {time}",
+  "no_replies": "no replies",
+  "like": "Like",
+  "reply": "Reply",
+  "write_reply": "Write a reply…",
+  "edit_reply": "Editing your reply",
+  "sign_in_to_reply": "Sign in to reply",
+  "more_actions": "More actions",
+  "time_now": "now",
+  "time_minutes": {
+    "one": "1 minute ago",
+    "other": "{} minutes ago"
+  },
+  "time_hours": {
+    "one": "1 hour ago",
+    "other": "{} hours ago"
+  },
+  "time_yesterday": "yesterday",
+  "time_days": {
+    "one": "1 day ago",
+    "other": "{} days ago"
+  },
+  "time_weeks": {
+    "one": "1 week ago",
+    "other": "{} weeks ago"
+  }
 };
 static const Map<String, Map<String,dynamic>> mapLocales = {"de": _de, "ru": _ru, "pl": _pl, "en": _en};
 }

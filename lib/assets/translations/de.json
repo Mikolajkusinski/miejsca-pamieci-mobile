@@ -214,5 +214,82 @@
   "faq5_a": "Ja, wenn Sie angemeldet sind und die App ohne Verbindung öffnen. Der Ort wird auf dem Telefon gespeichert und gesendet, sobald wieder Internet da ist.",
   "faq6_q": "Woher weiß ich, dass die Informationen stimmen?",
   "faq6_a": "Die Einträge stammen aus der Community und werden von Moderatoren geprüft. Eine Garantie für alle Angaben können wir nicht geben. Wenn Sie einen Fehler sehen, schreiben Sie uns.",
-  "add_trail": "Strecke hinzufügen"
+  "add_trail": "Strecke hinzufügen",
+  "forum": "Forum",
+  "forum_talks": "Gespräche im Forum",
+  "forum_search": "Ort suchen…",
+  "forum_places": {
+    "one": "{} Ort",
+    "other": "{} Orte"
+  },
+  "forum_threads": {
+    "one": "{} Thema",
+    "other": "{} Themen"
+  },
+  "forum_replies": {
+    "one": "{} Antwort",
+    "other": "{} Antworten"
+  },
+  "forum_likes": {
+    "one": "{} Gefällt mir",
+    "other": "{} Gefällt mir"
+  },
+  "forum_no_threads": "Noch keine Themen",
+  "forum_start": "Gespräch beginnen",
+  "forum_empty": "Noch hat niemand über diesen Ort geschrieben. Beginnen Sie das Gespräch!",
+  "forum_categories": "Kategorien",
+  "forum_all_places": "Alle Orte",
+  "forum_on_map": "Auf der Karte zeigen",
+  "place_not_on_map": "Dieser Ort kann gerade nicht auf der Karte gezeigt werden.",
+  "sort_by": "Sortierung",
+  "sort_active": "Zuletzt aktiv",
+  "sort_threads": "Meiste Themen",
+  "sort_name": "A–Z",
+  "sort_newest": "Neueste",
+  "sort_oldest": "Älteste",
+  "sort_popular": "Beliebteste",
+  "thread": "Thema",
+  "new_thread": "Neues Thema",
+  "edit_thread": "Thema bearbeiten",
+  "thread_about": "Über den Ort: {place}",
+  "thread_content": "Text",
+  "publish": "Veröffentlichen",
+  "thread_published": "Thema veröffentlicht",
+  "thread_saved": "Änderungen gespeichert",
+  "thread_deleted": "Thema gelöscht",
+  "thread_gone": "Dieses Thema ist nicht mehr verfügbar.",
+  "delete_thread_title": "Dieses Thema löschen?",
+  "delete_thread_info": "Auch alle Antworten verschwinden. Das lässt sich nicht rückgängig machen.",
+  "delete_reply_title": "Diese Antwort löschen?",
+  "reply_deleted": "Antwort gelöscht",
+  "badge_new": "Neu",
+  "badge_author": "Themenstarter",
+  "badge_moderator": "Moderator",
+  "deleted_user": "Gelöschter Benutzer",
+  "last_reply": "Antwort {time}",
+  "no_replies": "keine Antworten",
+  "like": "Gefällt mir",
+  "reply": "Antworten",
+  "write_reply": "Antwort schreiben…",
+  "edit_reply": "Antwort bearbeiten",
+  "sign_in_to_reply": "Zum Antworten anmelden",
+  "more_actions": "Weitere Aktionen",
+  "time_now": "jetzt",
+  "time_minutes": {
+    "one": "vor 1 Minute",
+    "other": "vor {} Minuten"
+  },
+  "time_hours": {
+    "one": "vor 1 Stunde",
+    "other": "vor {} Stunden"
+  },
+  "time_yesterday": "gestern",
+  "time_days": {
+    "one": "vor 1 Tag",
+    "other": "vor {} Tagen"
+  },
+  "time_weeks": {
+    "one": "vor 1 Woche",
+    "other": "vor {} Wochen"
+  }
 }

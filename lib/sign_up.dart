@@ -69,7 +69,7 @@ class _SignUpState extends State<SignUp> {
     try {
       await runWithBusyOverlay(context, auth.signInWithGoogle);
       if (!mounted) return;
-      openAppFromStart(context);
+      continueSignedIn(context);
       showSuccessToast(LocaleKeys.succes_signed_in.tr());
     } on ApiException catch (error) {
       showErrorToast(error.message);

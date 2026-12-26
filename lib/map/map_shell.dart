@@ -13,6 +13,9 @@ import 'package:memo_places_mobile/Objects/short_trail.dart';
 import 'package:memo_places_mobile/Objects/user.dart';
 import 'package:memo_places_mobile/contact_us_form.dart';
 import 'package:memo_places_mobile/faq_page.dart';
+import 'package:memo_places_mobile/forum/forum_page.dart';
+import 'package:memo_places_mobile/forum/forum_place_page.dart';
+import 'package:memo_places_mobile/internet_checker.dart';
 import 'package:memo_places_mobile/map/clusters.dart';
 import 'package:memo_places_mobile/map/filters_sheet.dart';
 import 'package:memo_places_mobile/map/map_filters.dart';
@@ -187,15 +190,18 @@ class _MapShellState extends State<MapShell> {
       // iPhone. The server knows, and also has the current name.
       final account = await accounts.me();
       final user = session.user;
-      if (account.username.isEmpty || account.username == user.username) return;
+      final username = account.username.isEmpty
+          ? user.username
+          : account.username;
+      if (username == user.username && account.id == user.id) return;
       // Signed out while the server was answering: don't bring the user back.
       final current = await store.load();
       if (!mounted || current?.user.email != user.email) return;
-      final renamed = Session(
-        user: User(id: user.id, username: account.username, email: user.email),
+      final updated = Session(
+        user: User(id: account.id, username: username, email: user.email),
       );
-      await store.save(renamed);
-      if (mounted) setState(() => _session = renamed);
+      await store.save(updated);
+      if (mounted) setState(() => _session = updated);
     } on ApiException catch (error) {
       if (error.statusCode != 401) return;
       showInfoToast(error.message);
@@ -541,9 +547,12 @@ class _MapShellState extends State<MapShell> {
     setState(() => _menu = _menu == menu ? null : menu);
   }
 
-  Future<T?> _open<T>(Widget page) {
+  Future<T?> _open<T>(Widget page, {RouteSettings? settings}) {
     setState(() => _menu = null);
-    return Navigator.push<T>(context, MaterialPageRoute(builder: (_) => page));
+    return Navigator.push<T>(
+      context,
+      MaterialPageRoute(settings: settings, builder: (_) => page),
+    );
   }
 
   /// Shows what changed on another screen, and one entry when asked to.
@@ -564,6 +573,54 @@ class _MapShellState extends State<MapShell> {
     if (!mounted) return;
     _loadSession();
     await _reload(() => selection);
+  }
+
+  /// The forum, or the conversations about one place. They can end with a
+  /// place to show on the map.
+  Future<void> _openForum([int? placeId]) async {
+    final guest = _session == null;
+    final id = await _open<int>(
+      placeId == null ? const ForumPage() : ForumPlacePage(placeId),
+      settings: const RouteSettings(name: keptAfterSignIn),
+    );
+    if (!mounted) return;
+    if (!guest) {
+      _loadSession();
+      if (id != null) await _selectPlace(id);
+      return;
+    }
+    // Signed in meanwhile: their own places appear on the map.
+    await _startSession();
+    if (mounted && _session != null) await _loadMapData();
+    if (mounted && id != null) await _selectPlace(id);
+  }
+
+  Future<void> _selectPlace(int id) async {
+    MapSelection? find() {
+      final place = _places.where((place) => place.id == id).firstOrNull;
+      return place == null ? null : SelectedPlace(place);
+    }
+
+    final known = find();
+    if (known != null) return _select(known, zoomIn: true);
+    await _reload(find);
+    if (!mounted || _loadFailed || find() != null) return;
+    // The list leaves out places whose edit waits for a moderator. Their
+    // author and moderators can still open them; for others it isn't there.
+    try {
+      final place = ShortPlace.of(
+        await context.read<PlacesRepository>().getById(id),
+      );
+      if (!mounted) return;
+      setState(() => _places = [..._places, place]);
+      _select(SelectedPlace(place), zoomIn: true);
+    } on ApiException catch (error) {
+      showErrorToast(
+        error.statusCode == 404
+            ? LocaleKeys.place_not_on_map.tr()
+            : error.message,
+      );
+    }
   }
 
   void _add() => _session == null ? _openAccount() : _toggleMenu(_Menu.add);
@@ -832,6 +889,10 @@ class _MapShellState extends State<MapShell> {
                   selection: selection,
                   userPosition: _position,
                   onClose: _clearSelection,
+                  onForum: switch (selection) {
+                    SelectedPlace(:final place) => () => _openForum(place.id),
+                    SelectedTrail() => null,
+                  },
                 ),
               ),
             Positioned.fill(
@@ -857,12 +918,16 @@ class _MapShellState extends State<MapShell> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const BrandIsland(),
-                              NavIsland(
-                                userInitial: username.isEmpty
-                                    ? null
-                                    : username[0],
-                                onMenu: () => _toggleMenu(_Menu.settings),
-                                onAccount: _openAccount,
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: NavIsland(
+                                  userInitial: username.isEmpty
+                                      ? null
+                                      : username[0],
+                                  onMenu: () => _toggleMenu(_Menu.settings),
+                                  onForum: _openForum,
+                                  onAccount: _openAccount,
+                                ),
                               ),
                             ],
                           ),
@@ -922,10 +987,7 @@ class _MapShellState extends State<MapShell> {
                 right: islandInset,
                 bottom: bottom + actionBottom + AddPill.height + 8,
                 child: Center(
-                  child: AddMenu(
-                    onPlace: _addPlace,
-                    onTrail: _recordTrail,
-                  ),
+                  child: AddMenu(onPlace: _addPlace, onTrail: _recordTrail),
                 ),
               ),
           ],
