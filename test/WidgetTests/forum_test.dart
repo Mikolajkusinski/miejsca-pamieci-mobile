@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 // The tests read real texts, plurals included.
@@ -18,12 +19,14 @@ import 'package:memo_places_mobile/forum/forum_member.dart';
 import 'package:memo_places_mobile/forum/forum_widgets.dart';
 import 'package:memo_places_mobile/forum/thread_page.dart';
 import 'package:memo_places_mobile/internet_checker.dart';
+import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
 import 'package:memo_places_mobile/services/forum_repository.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
+import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/format.dart';
 import 'package:memo_places_mobile/sign_in_or_sign_up_page.dart';
 import 'package:memo_places_mobile/translations/codegen_loader.g.dart';
@@ -50,6 +53,9 @@ class StubSessionStore extends SessionStore {
   Future<Session?> load() async => session;
 
   @override
+  Future<void> save(Session session) async => this.session = session;
+
+  @override
   Future<void> clear() async => session = null;
 }
 
@@ -67,6 +73,21 @@ class FakeServer {
   /// Answer to every change, when it should fail.
   int? failWith;
   Duration? delay;
+
+  /// Requests it is true for wait for [release]: changes before they are made,
+  /// reads with their answer ready.
+  bool Function(http.Request request)? holds;
+  Completer<void> _held = Completer();
+  final List<http.Request> requests = [];
+
+  void release() {
+    holds = null;
+    _held.complete();
+    _held = Completer();
+  }
+
+  /// Reads whose path ends with this fail.
+  String? broken;
   final List<Uri> asked = [];
   final List<Map<String, dynamic>> threads = [
     {
@@ -128,6 +149,18 @@ class FakeServer {
       http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
   Future<http.Response> call(http.Request request) async {
+    requests.add(request);
+    final held = holds?.call(request) ?? false ? _held.future : null;
+    if (request.method != 'GET') {
+      await held;
+      return _answer(request);
+    }
+    final answer = await _answer(request);
+    await held;
+    return answer;
+  }
+
+  Future<http.Response> _answer(http.Request request) async {
     final path = request.url.pathSegments.skip(2).toList();
     final body = request.body.isEmpty
         ? const <String, dynamic>{}
@@ -137,10 +170,20 @@ class FakeServer {
     if (request.method != 'GET' && failWith != null) {
       return http.Response('', failWith!);
     }
+    if (request.method == 'GET' &&
+        broken != null &&
+        request.url.path.endsWith(broken!)) {
+      return http.Response('', 500);
+    }
     Map<String, dynamic> entry(List<Map<String, dynamic>> list) =>
         list.firstWhere((item) => '${item['id']}' == path[1]);
 
     switch ((request.method, path)) {
+      case ('GET', ['users', 'me']):
+        return _json({'id': 3, 'displayName': 'Marta'});
+      case ('GET', ['posts', final id])
+          when !threads.any((thread) => '${thread['id']}' == id):
+        return http.Response('', 404);
       case ('GET', ['types'] || ['sortofs'] || ['periods']):
         return _json([
           {'id': 1, 'name': '${path.single} 1', 'order': 1},
@@ -248,6 +291,7 @@ Widget _app(FakeServer server, Widget page, {Session? session}) {
     providers: [
       Provider<SessionStore>.value(value: store),
       Provider<AuthService>.value(value: StubAuthService()),
+      Provider<AccountRepository>.value(value: AccountRepository(api)),
       Provider<CatalogRepository>.value(value: catalog),
       Provider<PlacesRepository>.value(value: PlacesRepository(api, catalog)),
       Provider<ForumRepository>.value(value: ForumRepository(api)),
@@ -272,6 +316,7 @@ Widget _app(FakeServer server, Widget page, {Session? session}) {
 }
 
 final _popped = <Object?>[];
+final _toasts = <String>[];
 
 const _threadPage = ThreadPage(threadId: 1, placeName: 'Kapliczka');
 
@@ -306,7 +351,10 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('PonnamKarthik/fluttertoast'),
-          (_) async => true,
+          (call) async {
+            _toasts.add(call.method);
+            return true;
+          },
         );
   });
 
@@ -324,6 +372,14 @@ void main() {
     expect(at(DateTime(2026, 12, 26, 12, 0, 20)), 'godzinę temu');
     expect(at(DateTime(2026, 12, 25, 15)), '22 godziny temu');
     expect(at(DateTime(2026, 12, 25, 12)), 'wczoraj');
+    expect(
+      formatAgo(
+        context,
+        DateTime(2026, 12, 26, 0, 5),
+        now: DateTime(2026, 12, 26, 23, 50),
+      ),
+      '23 godziny temu',
+    );
     expect(at(DateTime(2026, 12, 24, 23)), '2 dni temu');
     expect(at(DateTime(2026, 12, 19, 13)), 'tydzień temu');
     expect(at(DateTime(2026, 12, 5, 13)), '3 tygodnie temu');
@@ -592,6 +648,208 @@ void main() {
     expect(find.text('Zaloguj się, aby odpowiedzieć'), findsOneWidget);
     expect(server.replies, hasLength(2));
     await _endToasts(tester);
+  });
+
+  bool isLike(http.Request request) => request.url.path.endsWith('/likes');
+  bool isSent(http.Request request) => request.method == 'POST';
+  String field(WidgetTester tester) =>
+      tester.widget<TextField>(find.byType(TextField)).controller!.text;
+  Future<void> back(WidgetTester tester) async {
+    Navigator.pop(tester.element(find.byType(ThreadPage)));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> send(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+  }
+
+  testWidgets('the id of the user comes from the server', (tester) async {
+    // What signing in stores.
+    const fresh = Session(
+      user: User(id: 0, username: 'Marta', email: 'm@example.com'),
+    );
+    await _open(tester, _threadPage, session: fresh);
+    expect(find.byType(EntryMenu), findsOneWidget);
+    final store = tester.element(find.byType(ThreadPage)).read<SessionStore>();
+    expect((store as StubSessionStore).session!.user.id, 3);
+  });
+
+  testWidgets('a reply on its way is not mixed with another', (tester) async {
+    final server = await _open(tester, _threadPage, session: _marta);
+    server.holds = isSent;
+    await send(tester, 'Hej');
+    await tester.pump();
+    await tester.tap(find.text('Odpowiedz').first);
+    await tester.tap(find.byType(EntryMenu));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Edytuj'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(field(tester), 'Hej');
+    server.release();
+    await tester.pumpAndSettle();
+    expect(find.text('Edycja odpowiedzi'), findsNothing);
+    expect(field(tester), isEmpty);
+    expect(server.replies.last['content'], 'Hej');
+  });
+
+  testWidgets('a refused like takes back only the like', (tester) async {
+    final server = await _open(tester, _threadPage, session: _marta);
+    server.holds = isLike;
+    await tester.tap(find.text('Lubię · 4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(EntryMenu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usuń'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Usuń'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 odpowiedź'), findsOneWidget);
+    // The first tap has no answer yet.
+    await tester.tap(find.text('Lubię · 5'));
+    await tester.pumpAndSettle();
+    expect(server.requests.where(isLike), hasLength(1));
+
+    server
+      ..failWith = 500
+      ..release();
+    await tester.pumpAndSettle();
+    expect(find.text('Lubię · 4'), findsOneWidget);
+    expect(find.text('1 odpowiedź'), findsOneWidget);
+    await _endToasts(tester);
+  });
+
+  testWidgets('a failed search does not show the old places', (tester) async {
+    final server = await _open(tester, const ForumPage());
+    server.broken = '/forum/places';
+    await tester.enterText(find.byType(TextField), 'zamek');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Kapliczka'), findsNothing);
+    expect(find.text('1 miejsce'), findsNothing);
+    expect(find.byType(LoadError), findsOneWidget);
+  });
+
+  testWidgets('signing in on a thread loads the likes of the list', (
+    tester,
+  ) async {
+    final server = await _open(tester, const ForumPlacePage(7));
+    await tester.tap(find.text('Kamienna płyta'));
+    await tester.pumpAndSettle();
+    final thread = tester.element(find.byType(ThreadPage));
+    await tester.tap(find.text('Zaloguj się, aby odpowiedzieć'));
+    await tester.pumpAndSettle();
+    (thread.read<SessionStore>() as StubSessionStore).session = _marta;
+    continueSignedIn(tester.element(find.byType(SignInOrSingUpPage)));
+    await tester.pumpAndSettle();
+    int lists() =>
+        server.asked.where((uri) => uri.path.endsWith('/posts')).length;
+    expect(lists(), 1);
+    await back(tester);
+    expect(lists(), 2);
+  });
+
+  testWidgets('a like confirmed after going back reaches the list', (
+    tester,
+  ) async {
+    final server = await _open(
+      tester,
+      const ForumPlacePage(7),
+      session: _marta,
+    );
+    await tester.tap(find.text('Kamienna płyta'));
+    await tester.pumpAndSettle();
+    server.holds = isLike;
+    await tester.tap(find.text('Lubię · 4'));
+    await tester.pump();
+    await back(tester);
+    expect(find.text('4'), findsOneWidget);
+    server.release();
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsOneWidget);
+  });
+
+  testWidgets('a sent reply shows when others were deleted', (tester) async {
+    final server = await _open(tester, _threadPage, session: _marta);
+    server.replies.removeAt(0);
+    await send(tester, 'Nowa');
+    await tester.pumpAndSettle();
+    expect(find.text('Nowa'), findsOneWidget);
+    expect(find.text('To płyta z cmentarza.'), findsNothing);
+  });
+
+  testWidgets('a reply sent during a refresh shows', (tester) async {
+    final server = await _open(tester, _threadPage, session: _marta);
+    server.holds = (request) =>
+        request.url.path.endsWith('/comments') && request.method == 'GET';
+    tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show()
+        .ignore();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    server.holds = null;
+    await send(tester, 'Nowa');
+    await tester.pump(const Duration(seconds: 1));
+    server.release();
+    await tester.pumpAndSettle();
+    expect(find.text('Nowa'), findsOneWidget);
+  });
+
+  testWidgets('refreshing a deleted thread says that it is gone', (
+    tester,
+  ) async {
+    final server = await _open(tester, _threadPage, session: _marta);
+    server.threads.removeAt(0);
+    tester
+        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+        .show()
+        .ignore();
+    await tester.pumpAndSettle();
+    expect(find.text('Ten wątek nie jest już dostępny.'), findsOneWidget);
+    expect(find.text('Kamienna płyta'), findsNothing);
+  });
+
+  testWidgets('a failed refresh keeps the page and tells about it', (
+    tester,
+  ) async {
+    for (final (page, path) in [
+      (_threadPage, '/posts/1'),
+      (const ForumPlacePage(7), '/places/7'),
+    ]) {
+      final server = await _open(tester, page, session: _marta);
+      _toasts.clear();
+      server.broken = path;
+      tester
+          .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+          .show()
+          .ignore();
+      await tester.pumpAndSettle();
+      expect(find.text('Kamienna płyta'), findsOneWidget);
+      expect(_toasts, hasLength(1));
+      await _endToasts(tester);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a mention that does not fit is left out', (tester) async {
+    await _open(tester, _threadPage, session: _marta);
+    final draft = 'a' * 1995;
+    await tester.enterText(find.byType(TextField), draft);
+    await tester.tap(find.text('Odpowiedz').first);
+    await tester.pumpAndSettle();
+    expect(field(tester), draft);
+  });
+
+  testWidgets('counts emoji as the server does', (tester) async {
+    await _open(tester, _threadPage, session: _marta);
+    await tester.enterText(find.byType(TextField), '😀' * 1001);
+    await tester.pumpAndSettle();
+    expect(field(tester).length, 2000);
+    expect(find.text('2000 / 2000'), findsOneWidget);
   });
 
   testWidgets('fits a small screen with large text', (tester) async {

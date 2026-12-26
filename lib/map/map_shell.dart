@@ -190,15 +190,18 @@ class _MapShellState extends State<MapShell> {
       // iPhone. The server knows, and also has the current name.
       final account = await accounts.me();
       final user = session.user;
-      if (account.username.isEmpty || account.username == user.username) return;
+      final username = account.username.isEmpty
+          ? user.username
+          : account.username;
+      if (username == user.username && account.id == user.id) return;
       // Signed out while the server was answering: don't bring the user back.
       final current = await store.load();
       if (!mounted || current?.user.email != user.email) return;
-      final renamed = Session(
-        user: User(id: user.id, username: account.username, email: user.email),
+      final updated = Session(
+        user: User(id: account.id, username: username, email: user.email),
       );
-      await store.save(renamed);
-      if (mounted) setState(() => _session = renamed);
+      await store.save(updated);
+      if (mounted) setState(() => _session = updated);
     } on ApiException catch (error) {
       if (error.statusCode != 401) return;
       showInfoToast(error.message);
@@ -581,14 +584,15 @@ class _MapShellState extends State<MapShell> {
       settings: const RouteSettings(name: keptAfterSignIn),
     );
     if (!mounted) return;
-    if (id != null) _selectPlace(id);
     if (!guest) {
       _loadSession();
+      if (id != null) await _selectPlace(id);
       return;
     }
     // Signed in meanwhile: their own places appear on the map.
     await _startSession();
-    if (mounted && _session != null) _loadMapData();
+    if (mounted && _session != null) await _loadMapData();
+    if (mounted && id != null) await _selectPlace(id);
   }
 
   Future<void> _selectPlace(int id) async {
@@ -598,8 +602,25 @@ class _MapShellState extends State<MapShell> {
     }
 
     final known = find();
-    if (known == null) return _reload(find);
-    _select(known, zoomIn: true);
+    if (known != null) return _select(known, zoomIn: true);
+    await _reload(find);
+    if (!mounted || _loadFailed || find() != null) return;
+    // The list leaves out places whose edit waits for a moderator. Their
+    // author and moderators can still open them; for others it isn't there.
+    try {
+      final place = ShortPlace.of(
+        await context.read<PlacesRepository>().getById(id),
+      );
+      if (!mounted) return;
+      setState(() => _places = [..._places, place]);
+      _select(SelectedPlace(place), zoomIn: true);
+    } on ApiException catch (error) {
+      showErrorToast(
+        error.statusCode == 404
+            ? LocaleKeys.place_not_on_map.tr()
+            : error.message,
+      );
+    }
   }
 
   void _add() => _session == null ? _openAccount() : _toggleMenu(_Menu.add);

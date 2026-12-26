@@ -5,6 +5,7 @@ import 'package:memo_places_mobile/forum/forum_member.dart';
 import 'package:memo_places_mobile/forum/forum_widgets.dart';
 import 'package:memo_places_mobile/forum/reply_composer.dart';
 import 'package:memo_places_mobile/forum/thread_form.dart';
+import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/forum_repository.dart';
 import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/format.dart';
@@ -52,7 +53,7 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
   bool _sending = false;
 
   /// Entries with a like on its way: taps can't race each other.
-  final Set<ForumEntry> _liking = {};
+  final Set<(Type, int)> _liking = {};
 
   @override
   void initState() {
@@ -71,6 +72,15 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
 
   Future<void> _load() => (_loadThread(), _replies.reload()).wait;
 
+  Future<void> _refresh() async {
+    loadSession();
+    await _load();
+    final error = _error;
+    if (mounted && error != null && _thread != null) {
+      showErrorToast(errorMessage(error));
+    }
+  }
+
   Future<void> _loadThread() async {
     try {
       final thread = await _forum.thread(widget.threadId);
@@ -80,7 +90,12 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
         _error = null;
       });
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      final gone = error is ApiException && error.statusCode == 404;
+      setState(() {
+        if (gone) _thread = null;
+        _error = gone ? ApiException(LocaleKeys.thread_gone.tr(), 404) : error;
+      });
     }
   }
 
@@ -104,23 +119,36 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
     }
   }
 
+  ForumReply? _reply(int id) =>
+      _replies.items.where((reply) => reply.id == id).firstOrNull;
+
+  /// Changes only the like of [entry] as it is on the screen now: it can have
+  /// been loaded again since the tap.
+  void _showLiked(ForumEntry entry, bool liked) {
+    final current = switch (entry) {
+      ForumThread() => _thread,
+      ForumReply(:final id) => _reply(id),
+    };
+    if (current == null || current.liked == liked) return;
+    final likes = current.likes + (liked ? 1 : -1);
+    _show(switch (current) {
+      ForumThread() => current.copyWith(liked: liked, likes: likes),
+      ForumReply() => current.copyWith(liked: liked, likes: likes),
+    });
+  }
+
   /// Changes at once and goes back when the server refuses.
   Future<void> _like(ForumEntry entry) async {
     // Whether a guest likes it already is known only after they sign in.
     if (isGuest) return signIn();
-    if (!_liking.add(entry)) return;
+    final key = (entry.runtimeType, entry.id);
+    if (!_liking.add(key)) return;
     final liked = !entry.liked;
-    final likes = entry.likes + (liked ? 1 : -1);
-    final changed = switch (entry) {
-      ForumThread() => entry.copyWith(liked: liked, likes: likes),
-      ForumReply() => entry.copyWith(liked: liked, likes: likes),
-    };
-    _liking.add(changed);
-    _show(changed);
+    _showLiked(entry, liked);
     final done = await attempt(() => _forum.setLiked(entry, liked));
     if (!mounted) return;
-    _liking.removeAll([entry, changed]);
-    if (!done) _show(entry);
+    _liking.remove(key);
+    _showLiked(entry, done ? liked : !liked);
   }
 
   Future<void> _editThread(ForumThread thread) async {
@@ -159,10 +187,13 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
       signIn();
       return;
     }
+    // The field still holds what is being sent.
+    if (_sending) return;
     if (_edited != null) _endEdit();
     final name = reply.authorName;
     final mention = name == null ? '' : '@$name ';
-    if (!_text.text.startsWith(mention)) {
+    final fits = mention.length + _text.text.length <= ForumRepository.maxReply;
+    if (fits && !_text.text.startsWith(mention)) {
       _setText('$mention${_text.text}');
     }
     _focus.requestFocus();
@@ -174,6 +205,7 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
   );
 
   void _edit(ForumReply reply) {
+    if (_sending) return;
     if (_edited == null) _draft = _text.text;
     setState(() => _edited = reply);
     _setText(reply.content);
@@ -187,6 +219,10 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
         duration: const Duration(milliseconds: 250),
       );
     });
+  }
+
+  void _cancelEdit() {
+    if (!_sending) _endEdit();
   }
 
   void _endEdit() {
@@ -212,9 +248,7 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
     if (edited != null) {
       _endEdit();
       // The likes can have changed meanwhile.
-      final current = _replies.items
-          .where((r) => r.id == edited.id)
-          .firstOrNull;
+      final current = _reply(edited.id);
       if (current != null) _replies.replace(current.copyWith(content: content));
       return;
     }
@@ -226,12 +260,16 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
   /// The new reply is the last one of the oldest first. When there are more
   /// pages before it, the newest first show it without loading them all.
   Future<void> _showSent() async {
-    final atEnd = _sort == ReplySort.oldest && !_replies.hasMore;
+    final atEnd =
+        _sort == ReplySort.oldest && _replies.loaded && !_replies.hasMore;
     if (atEnd) {
-      await _replies.loadMore(force: true);
+      // All again: replies deleted by others have moved the end.
+      await _replies.reload(keepLength: true);
+      // It can be the first one of a new page.
+      if (mounted) await _replies.loadMore();
     } else {
       setState(() => _sort = ReplySort.newest);
-      await _replies.reload();
+      await _replies.reload(changed: true);
     }
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -245,6 +283,7 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
   }
 
   Future<void> _deleteReply(ForumReply reply) async {
+    if (_sending) return;
     final confirmed = await confirmRemoval(
       context,
       title: LocaleKeys.delete_reply_title.tr(),
@@ -282,14 +321,14 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
               editing: _edited != null,
               sending: _sending,
               onSend: _send,
-              onCancelEdit: _endEdit,
+              onCancelEdit: _cancelEdit,
             ),
       body: thread == null
           ? _error == null
                 ? const Center(child: CircularProgressIndicator())
                 : LoadError(error: _error, onRetry: _retry)
           : RefreshIndicator(
-              onRefresh: _load,
+              onRefresh: _refresh,
               child: ListenableBuilder(
                 listenable: _replies,
                 builder: (context, _) => _content(context, thread),
@@ -344,7 +383,7 @@ class _ThreadPageState extends State<ThreadPage> with ForumMember<ThreadPage> {
                   },
                   onChanged: (sort) {
                     setState(() => _sort = sort);
-                    _replies.reload();
+                    _replies.reload(changed: true);
                   },
                 ),
                 const SizedBox(height: 8),

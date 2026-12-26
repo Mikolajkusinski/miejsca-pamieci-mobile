@@ -33,6 +33,9 @@ class PagedList<T> extends ChangeNotifier {
   bool _disposed = false;
   bool _reloadFailed = false;
 
+  /// The items answer an earlier question than the current one.
+  bool _outdated = false;
+
   PagedList({required this.pageSize, required this.idOf, required this.fetch});
 
   List<T> get items => _items;
@@ -48,9 +51,12 @@ class PagedList<T> extends ChangeNotifier {
   Object? get error => _error;
 
   /// Starts over. With [keepLength] it loads as many items as there were, so
-  /// the user stays at the same place of the list.
-  Future<void> reload({bool keepLength = false}) async {
+  /// the user stays at the same place of the list. [changed] says that the
+  /// order or the filter is another one: when that fails, the old items go,
+  /// because they would pass for the answer.
+  Future<void> reload({bool keepLength = false, bool changed = false}) async {
     final version = ++_version;
+    if (changed) _outdated = true;
     final wanted = keepLength ? _items.length : 0;
     _loading = _reloading = true;
     _error = null;
@@ -75,10 +81,17 @@ class PagedList<T> extends ChangeNotifier {
       _total = first.total;
       _loaded = true;
       _reloadFailed = false;
+      _outdated = false;
     } on Exception catch (error) {
       if (version != _version) return;
       _error = error;
       _reloadFailed = true;
+      if (_outdated) {
+        _items = [];
+        _skip = 0;
+        _total = null;
+        _hasMore = false;
+      }
     }
     _loading = _reloading = false;
     _notify();

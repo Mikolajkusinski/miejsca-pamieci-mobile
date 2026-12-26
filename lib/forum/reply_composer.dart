@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:memo_places_mobile/services/forum_repository.dart';
+import 'package:memo_places_mobile/shared/length_limit.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 
 /// Field for a reply, new or edited, with its send button.
@@ -42,7 +43,7 @@ class ReplyComposer extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 16, top: 4),
             child: Text(
-              '${controller.text.characters.length}'
+              '${controller.text.length}'
               ' / ${ForumRepository.maxReply}',
               style: Theme.of(context).textTheme.bodySmall!.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -85,6 +86,7 @@ class ReplyComposer extends StatelessWidget {
       minLines: 1,
       maxLines: 5,
       maxLength: ForumRepository.maxReply,
+      inputFormatters: const [LengthLimit(ForumRepository.maxReply)],
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
         hintText: LocaleKeys.write_reply.tr(),

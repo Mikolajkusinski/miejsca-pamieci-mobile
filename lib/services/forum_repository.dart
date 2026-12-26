@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:memo_places_mobile/Objects/forum.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
@@ -31,13 +32,13 @@ class ForumRepository {
 
   final ApiClient _api;
 
-  int _changes = 0;
+  final ValueNotifier<int> _changes = ValueNotifier(0);
 
   ForumRepository(this._api);
 
   /// Grows with every change made here, so a list can tell that it is out of
-  /// date when the user comes back to it.
-  int get changes => _changes;
+  /// date.
+  ValueListenable<int> get changes => _changes;
 
   /// [asOf] comes from the first page: later pages then keep its order while
   /// people post.
@@ -158,7 +159,7 @@ class ForumRepository {
 
   Future<void> _change(Future<void> Function() send) async {
     await send();
-    _changes++;
+    _changes.value++;
   }
 
   static String _path(String path, Map<String, String> query) =>

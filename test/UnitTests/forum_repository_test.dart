@@ -138,9 +138,9 @@ void main() {
     final forum = _answering(204);
     await forum.deleteThread(4);
     await forum.updateReply(9, 'Text');
-    expect(forum.changes, 2);
+    expect(forum.changes.value, 2);
     final failing = _answering(403);
     await expectLater(failing.deleteThread(4), throwsA(isA<ApiException>()));
-    expect(failing.changes, 0);
+    expect(failing.changes.value, 0);
   });
 }

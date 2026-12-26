@@ -12,6 +12,7 @@ import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/format.dart';
 import 'package:memo_places_mobile/shared/paged_list.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
+import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
 
@@ -27,7 +28,7 @@ class ForumPlacePage extends StatefulWidget {
 }
 
 class _ForumPlacePageState extends State<ForumPlacePage>
-    with ForumMember<ForumPlacePage> {
+    with ForumMember<ForumPlacePage>, FollowsForum<ForumPlacePage> {
   late final ForumRepository _forum = context.read<ForumRepository>();
   late final PagedList<ForumThread> _threads = PagedList(
     pageSize: ForumRepository.pageSize,
@@ -52,6 +53,14 @@ class _ForumPlacePageState extends State<ForumPlacePage>
 
   Future<void> _load() => (_loadPlace(), _threads.reload()).wait;
 
+  Future<void> _refresh() async {
+    await _load();
+    final error = _error;
+    if (mounted && error != null && _place != null) {
+      showErrorToast(errorMessage(error));
+    }
+  }
+
   Future<void> _loadPlace() async {
     try {
       final place = await context.read<PlacesRepository>().getById(
@@ -75,12 +84,15 @@ class _ForumPlacePageState extends State<ForumPlacePage>
   @override
   void onSignedIn() => _threads.reload(keepLength: true);
 
+  @override
+  void onForumChanged() => _threads.reload(keepLength: true);
+
   Future<void> _addThread(Place place) async {
     if (isGuest) {
       await signIn();
       if (!mounted || isGuest) return;
     }
-    final added = await Navigator.push(
+    await Navigator.push(
       context,
       forumRoute<bool>(
         ThreadForm(placeId: place.id, placeName: place.placeName),
@@ -88,11 +100,10 @@ class _ForumPlacePageState extends State<ForumPlacePage>
     );
     if (!mounted) return;
     loadSession();
-    if (added ?? false) _threads.reload();
+    catchUp();
   }
 
   Future<void> _openThread(Place place, ForumThread thread) async {
-    final before = _forum.changes;
     await Navigator.push(
       context,
       forumRoute<void>(
@@ -101,7 +112,7 @@ class _ForumPlacePageState extends State<ForumPlacePage>
     );
     if (!mounted) return;
     loadSession();
-    if (_forum.changes != before) _threads.reload(keepLength: true);
+    catchUp();
   }
 
   @override
@@ -121,7 +132,7 @@ class _ForumPlacePageState extends State<ForumPlacePage>
                 ? const Center(child: CircularProgressIndicator())
                 : LoadError(error: _error, onRetry: _retry)
           : RefreshIndicator(
-              onRefresh: _load,
+              onRefresh: _refresh,
               child: ListenableBuilder(
                 listenable: _threads,
                 builder: (context, _) => CustomScrollView(
@@ -184,7 +195,7 @@ class _ForumPlacePageState extends State<ForumPlacePage>
               },
               onChanged: (sort) {
                 setState(() => _sort = sort);
-                _threads.reload();
+                _threads.reload(changed: true);
               },
             ),
           ),

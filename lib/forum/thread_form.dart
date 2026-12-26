@@ -4,6 +4,7 @@ import 'package:memo_places_mobile/Objects/forum.dart';
 import 'package:memo_places_mobile/forum/forum_member.dart';
 import 'package:memo_places_mobile/services/forum_repository.dart';
 import 'package:memo_places_mobile/shared/app_page.dart';
+import 'package:memo_places_mobile/shared/length_limit.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
@@ -98,6 +99,7 @@ class _ThreadFormState extends State<ThreadForm> with ForumMember<ThreadForm> {
             TextFormField(
               controller: _title,
               maxLength: ForumRepository.maxTitle,
+              inputFormatters: const [LengthLimit(ForumRepository.maxTitle)],
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
@@ -111,6 +113,17 @@ class _ThreadFormState extends State<ThreadForm> with ForumMember<ThreadForm> {
               minLines: 7,
               maxLines: null,
               maxLength: ForumRepository.maxContent,
+              inputFormatters: const [LengthLimit(ForumRepository.maxContent)],
+              buildCounter:
+                  (
+                    context, {
+                    required currentLength,
+                    required isFocused,
+                    required maxLength,
+                  }) => Text(
+                    '${_content.text.length} / $maxLength',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: LocaleKeys.thread_content.tr(),

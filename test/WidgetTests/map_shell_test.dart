@@ -131,6 +131,21 @@ class StubPlacesRepository extends PlacesRepository {
   );
 }
 
+/// The list leaves out a place whose edit waits for a moderator.
+class WaitingPlacesRepository extends StubPlacesRepository {
+  /// Only its author and moderators can open it.
+  final bool allowed;
+
+  WaitingPlacesRepository({required this.allowed}) {
+    places = [];
+  }
+
+  @override
+  Future<Place> getById(int id) => allowed
+      ? super.getById(id)
+      : throw const ApiException('not found', 404);
+}
+
 class StubTrailsRepository extends TrailsRepository {
   StubTrailsRepository() : super(_emptyApi(), CatalogRepository(_emptyApi()));
 
@@ -347,6 +362,40 @@ void main() {
     await tester.tap(find.text(LocaleKeys.forum_talks));
     await tester.pumpAndSettle();
     expect(find.byType(ForumPlacePage), findsOneWidget);
+  });
+
+  testWidgets('a place the map does not list is opened, or explained', (
+    tester,
+  ) async {
+    final toasts = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('PonnamKarthik/fluttertoast'),
+      (call) async {
+        toasts.add((call.arguments as Map?)?['msg']);
+        return true;
+      },
+    );
+    for (final allowed in [true, false]) {
+      await tester.pumpWidget(
+        _shell(
+          session: _session,
+          places: WaitingPlacesRepository(allowed: allowed),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(LocaleKeys.forum));
+      await tester.pumpAndSettle();
+      Navigator.pop(tester.element(find.byType(ForumPage)), 7);
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(MemorySheet),
+        allowed ? findsOneWidget : findsNothing,
+      );
+      expect(toasts, allowed ? isEmpty : [LocaleKeys.place_not_on_map]);
+      // Toasts have their own timer.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('offers to recover an unfinished recording', (tester) async {

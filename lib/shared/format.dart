@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/widgets.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
@@ -19,7 +21,7 @@ String formatDate(BuildContext context, String isoDate) {
 
 /// "teraz", "5 minut temu", "wczoraj", "2 tygodnie temu"; the date from 30 days
 /// on. From 24 hours on it counts calendar days, so "yesterday" is always the
-/// previous date.
+/// previous date, and the same date is always in hours.
 String formatAgo(BuildContext context, DateTime moment, {DateTime? now}) {
   final then = moment.toLocal();
   final current = (now ?? DateTime.now()).toLocal();
@@ -29,10 +31,12 @@ String formatAgo(BuildContext context, DateTime moment, {DateTime? now}) {
   if (minutes < 1) return LocaleKeys.time_now.tr();
   if (minutes < 60) return LocaleKeys.time_minutes.plural(minutes);
   final hours = (minutes / 60).round();
-  if (hours < 24) return LocaleKeys.time_hours.plural(hours);
   final days = DateTime.utc(current.year, current.month, current.day)
       .difference(DateTime.utc(then.year, then.month, then.day))
       .inDays;
+  if (hours < 24 || days == 0) {
+    return LocaleKeys.time_hours.plural(math.min(hours, 23));
+  }
   if (days <= 1) return LocaleKeys.time_yesterday.tr();
   if (days < 7) return LocaleKeys.time_days.plural(days);
   if (days < 30) return LocaleKeys.time_weeks.plural(days ~/ 7);

@@ -232,6 +232,7 @@ abstract class  LocaleKeys {
   static const forum_categories = 'forum_categories';
   static const forum_all_places = 'forum_all_places';
   static const forum_on_map = 'forum_on_map';
+  static const place_not_on_map = 'place_not_on_map';
   static const sort_by = 'sort_by';
   static const sort_active = 'sort_active';
   static const sort_threads = 'sort_threads';
@@ -248,6 +249,7 @@ abstract class  LocaleKeys {
   static const thread_published = 'thread_published';
   static const thread_saved = 'thread_saved';
   static const thread_deleted = 'thread_deleted';
+  static const thread_gone = 'thread_gone';
   static const delete_thread_title = 'delete_thread_title';
   static const delete_thread_info = 'delete_thread_info';
   static const delete_reply_title = 'delete_reply_title';

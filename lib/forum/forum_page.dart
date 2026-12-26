@@ -29,7 +29,7 @@ class ForumPage extends StatefulWidget {
   State<ForumPage> createState() => _ForumPageState();
 }
 
-class _ForumPageState extends State<ForumPage> {
+class _ForumPageState extends State<ForumPage> with FollowsForum<ForumPage> {
   late final ForumRepository _forum = context.read<ForumRepository>();
   late final PagedList<ForumPlace> _places = PagedList(
     pageSize: ForumRepository.pageSize,
@@ -73,7 +73,7 @@ class _ForumPageState extends State<ForumPage> {
     if (_search.text.trim() == _query) return;
     _typing = Timer(const Duration(milliseconds: 300), () {
       _query = _search.text.trim();
-      _places.reload();
+      _places.reload(changed: true);
     });
   }
 
@@ -113,12 +113,14 @@ class _ForumPageState extends State<ForumPage> {
   void _setFilter(ForumFilter filter) {
     if (!mounted || filter == _filter) return;
     setState(() => _filter = filter);
-    _places.reload();
+    _places.reload(changed: true);
   }
+
+  @override
+  void onForumChanged() => _places.reload(keepLength: true);
 
   Future<void> _openPlace(ForumPlace place) async {
     FocusScope.of(context).unfocus();
-    final before = _forum.changes;
     final shown = await Navigator.push(
       context,
       forumRoute<int>(ForumPlacePage(place.id)),
@@ -126,8 +128,8 @@ class _ForumPageState extends State<ForumPage> {
     if (!mounted) return;
     if (shown != null) {
       Navigator.pop(context, shown);
-    } else if (_forum.changes != before) {
-      _places.reload(keepLength: true);
+    } else {
+      catchUp();
     }
   }
 
@@ -202,7 +204,7 @@ class _ForumPageState extends State<ForumPage> {
           },
           onChanged: (sort) {
             setState(() => _sort = sort);
-            _places.reload();
+            _places.reload(changed: true);
           },
         ),
       ],

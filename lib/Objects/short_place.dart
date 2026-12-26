@@ -1,4 +1,5 @@
 import 'package:memo_places_mobile/Objects/moderation.dart';
+import 'package:memo_places_mobile/Objects/place.dart';
 
 class ShortPlace {
   final int id;
@@ -26,6 +27,21 @@ class ShortPlace {
     required this.moderation,
     this.username = '',
   });
+
+  ShortPlace.of(Place place)
+    : this(
+        id: place.id,
+        placeName: place.placeName,
+        creationDate: place.creationDate,
+        lng: place.lng,
+        lat: place.lat,
+        user: place.user,
+        username: place.username,
+        sortof: place.sortof,
+        type: place.type,
+        period: place.period,
+        moderation: place.moderation,
+      );
 
   /// Parses the .NET PlaceListDto.
   factory ShortPlace.fromJson(Map<String, dynamic> json) {

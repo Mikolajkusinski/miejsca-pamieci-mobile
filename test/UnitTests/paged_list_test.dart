@@ -101,4 +101,22 @@ void main() {
     await list.loadMore();
     expect(times, [null, 'time0', 'time0']);
   });
+
+  test('a failed reload keeps the items unless the question changed', () async {
+    var fails = false;
+    final list = _list((_, _) async {
+      if (fails) throw const FormatException();
+      return const Batch([1], total: 1);
+    });
+    await list.reload();
+    fails = true;
+    await list.reload();
+    expect(list.items, [1]);
+    await list.reload(changed: true);
+    expect(list.items, isEmpty);
+    expect(list.total, isNull);
+    fails = false;
+    await list.retry();
+    expect(list.items, [1]);
+  });
 }
