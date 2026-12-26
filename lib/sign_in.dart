@@ -48,7 +48,7 @@ class _SignInState extends State<SignIn> {
     try {
       await runWithBusyOverlay(context, () => auth.signIn(email, password));
       if (!mounted) return;
-      openAppFromStart(context);
+      continueSignedIn(context);
       showSuccessToast(LocaleKeys.succes_signed_in.tr());
     } on AccountNotConfirmedException {
       if (!mounted) return;
@@ -72,7 +72,7 @@ class _SignInState extends State<SignIn> {
     try {
       await runWithBusyOverlay(context, auth.signInWithGoogle);
       if (!mounted) return;
-      openAppFromStart(context);
+      continueSignedIn(context);
       showSuccessToast(LocaleKeys.succes_signed_in.tr());
     } on ApiException catch (error) {
       showErrorToast(error.message);

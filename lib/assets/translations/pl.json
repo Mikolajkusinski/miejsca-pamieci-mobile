@@ -214,5 +214,96 @@
   "faq5_a": "Tak, jeśli masz konto i uruchomisz aplikację bez połączenia. Miejsce zapisze się na telefonie i zostanie wysłane, gdy wróci internet.",
   "faq6_q": "Skąd wiadomo, że informacje są prawdziwe?",
   "faq6_a": "Wpisy dodaje społeczność, a moderatorzy je sprawdzają. Nie możemy jednak zagwarantować, że wszystkie dane są poprawne. Jeśli widzisz błąd, napisz do nas.",
-  "add_trail": "Dodaj szlak"
+  "add_trail": "Dodaj szlak",
+  "forum": "Forum",
+  "forum_talks": "Rozmowy na forum",
+  "forum_search": "Szukaj miejsca…",
+  "forum_places": {
+    "one": "{} miejsce",
+    "few": "{} miejsca",
+    "many": "{} miejsc",
+    "other": "{} miejsca"
+  },
+  "forum_threads": {
+    "one": "{} wątek",
+    "few": "{} wątki",
+    "many": "{} wątków",
+    "other": "{} wątki"
+  },
+  "forum_replies": {
+    "one": "{} odpowiedź",
+    "few": "{} odpowiedzi",
+    "many": "{} odpowiedzi",
+    "other": "{} odpowiedzi"
+  },
+  "forum_likes": {
+    "one": "{} polubienie",
+    "few": "{} polubienia",
+    "many": "{} polubień",
+    "other": "{} polubienia"
+  },
+  "forum_no_threads": "Brak wątków",
+  "forum_start": "Zacznij rozmowę",
+  "forum_empty": "Nikt jeszcze nie pisał o tym miejscu. Zacznij rozmowę!",
+  "forum_categories": "Kategorie",
+  "forum_all_places": "Wszystkie miejsca",
+  "forum_on_map": "Pokaż na mapie",
+  "sort_by": "Sortowanie",
+  "sort_active": "Ostatnio aktywne",
+  "sort_threads": "Najwięcej wątków",
+  "sort_name": "A–Z",
+  "sort_newest": "Najnowsze",
+  "sort_oldest": "Najstarsze",
+  "sort_popular": "Najpopularniejsze",
+  "thread": "Wątek",
+  "new_thread": "Nowy wątek",
+  "edit_thread": "Edytuj wątek",
+  "thread_about": "O miejscu: {place}",
+  "thread_content": "Treść",
+  "publish": "Opublikuj",
+  "thread_published": "Wątek opublikowany",
+  "thread_saved": "Zmiany zapisane",
+  "thread_deleted": "Wątek usunięty",
+  "delete_thread_title": "Usunąć ten wątek?",
+  "delete_thread_info": "Znikną też wszystkie odpowiedzi. Tego nie da się cofnąć.",
+  "delete_reply_title": "Usunąć tę odpowiedź?",
+  "reply_deleted": "Odpowiedź usunięta",
+  "badge_new": "Nowe",
+  "badge_author": "Autor wątku",
+  "badge_moderator": "Moderator",
+  "deleted_user": "Użytkownik usunięty",
+  "last_reply": "odpowiedź {time}",
+  "no_replies": "brak odpowiedzi",
+  "like": "Lubię",
+  "reply": "Odpowiedz",
+  "write_reply": "Napisz odpowiedź…",
+  "edit_reply": "Edycja odpowiedzi",
+  "sign_in_to_reply": "Zaloguj się, aby odpowiedzieć",
+  "more_actions": "Więcej działań",
+  "time_now": "teraz",
+  "time_minutes": {
+    "one": "minutę temu",
+    "few": "{} minuty temu",
+    "many": "{} minut temu",
+    "other": "{} minuty temu"
+  },
+  "time_hours": {
+    "one": "godzinę temu",
+    "few": "{} godziny temu",
+    "many": "{} godzin temu",
+    "other": "{} godziny temu"
+  },
+  "time_yesterday": "wczoraj",
+  "time_days": {
+    "one": "{} dzień temu",
+    "few": "{} dni temu",
+    "many": "{} dni temu",
+    "other": "{} dni temu"
+  },
+  "time_weeks": {
+    "one": "tydzień temu",
+    "few": "{} tygodnie temu",
+    "many": "{} tygodni temu",
+    "other": "{} tygodnie temu"
+  }
 }

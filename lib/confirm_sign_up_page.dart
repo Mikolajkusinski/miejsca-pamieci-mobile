@@ -81,7 +81,7 @@ class _ConfirmSignUpPageState extends State<ConfirmSignUpPage> {
       });
       if (!mounted) return;
       showSuccessToast(LocaleKeys.account_created_succes.tr());
-      openAppFromStart(context);
+      continueSignedIn(context);
     } on ApiException catch (error) {
       showErrorToast(error.message);
       if (_confirmed && mounted) {

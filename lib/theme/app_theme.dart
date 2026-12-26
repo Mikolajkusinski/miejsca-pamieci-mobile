@@ -140,6 +140,14 @@ ThemeData _build(Brightness b) {
       dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: 0.55),
       dragHandleSize: const Size(36, 4),
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      labelTextStyle: WidgetStatePropertyAll(textTheme.bodyLarge),
+    ),
     dialogTheme: DialogThemeData(
       titleTextStyle: textTheme.titleLarge,
       backgroundColor: scheme.surface,

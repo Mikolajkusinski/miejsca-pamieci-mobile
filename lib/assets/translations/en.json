@@ -214,5 +214,80 @@
   "faq5_a": "Yes, if you are signed in and open the app without a connection. The place is saved on your phone and sent when the internet is back.",
   "faq6_q": "How do I know the information is true?",
   "faq6_a": "Entries are added by the community and checked by moderators. We can’t guarantee that everything is correct, though. If you see a mistake, contact us.",
-  "add_trail": "Add trail"
+  "add_trail": "Add trail",
+  "forum": "Forum",
+  "forum_talks": "Forum conversations",
+  "forum_search": "Search places…",
+  "forum_places": {
+    "one": "{} place",
+    "other": "{} places"
+  },
+  "forum_threads": {
+    "one": "{} thread",
+    "other": "{} threads"
+  },
+  "forum_replies": {
+    "one": "{} reply",
+    "other": "{} replies"
+  },
+  "forum_likes": {
+    "one": "{} like",
+    "other": "{} likes"
+  },
+  "forum_no_threads": "No threads yet",
+  "forum_start": "Start a conversation",
+  "forum_empty": "Nobody has written about this place yet. Start the conversation!",
+  "forum_categories": "Categories",
+  "forum_all_places": "All places",
+  "forum_on_map": "Show on the map",
+  "sort_by": "Sort by",
+  "sort_active": "Recently active",
+  "sort_threads": "Most threads",
+  "sort_name": "A–Z",
+  "sort_newest": "Newest",
+  "sort_oldest": "Oldest",
+  "sort_popular": "Most popular",
+  "thread": "Thread",
+  "new_thread": "New thread",
+  "edit_thread": "Edit thread",
+  "thread_about": "About: {place}",
+  "thread_content": "Text",
+  "publish": "Publish",
+  "thread_published": "Thread published",
+  "thread_saved": "Changes saved",
+  "thread_deleted": "Thread deleted",
+  "delete_thread_title": "Delete this thread?",
+  "delete_thread_info": "All replies will disappear too. This can't be undone.",
+  "delete_reply_title": "Delete this reply?",
+  "reply_deleted": "Reply deleted",
+  "badge_new": "New",
+  "badge_author": "Thread author",
+  "badge_moderator": "Moderator",
+  "deleted_user": "Deleted user",
+  "last_reply": "reply {time}",
+  "no_replies": "no replies",
+  "like": "Like",
+  "reply": "Reply",
+  "write_reply": "Write a reply…",
+  "edit_reply": "Editing your reply",
+  "sign_in_to_reply": "Sign in to reply",
+  "more_actions": "More actions",
+  "time_now": "now",
+  "time_minutes": {
+    "one": "1 minute ago",
+    "other": "{} minutes ago"
+  },
+  "time_hours": {
+    "one": "1 hour ago",
+    "other": "{} hours ago"
+  },
+  "time_yesterday": "yesterday",
+  "time_days": {
+    "one": "1 day ago",
+    "other": "{} days ago"
+  },
+  "time_weeks": {
+    "one": "1 week ago",
+    "other": "{} weeks ago"
+  }
 }

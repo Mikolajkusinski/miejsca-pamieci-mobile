@@ -22,6 +22,10 @@ class Place {
   final List<RemoteImage> images;
   final Moderation moderation;
 
+  /// Opens with the first approval and stays open while an edit waits for a
+  /// moderator.
+  final bool forumOpen;
+
   Place({
     required this.id,
     required this.placeName,
@@ -41,6 +45,7 @@ class Place {
     this.topicLink = '',
     this.wikiLink = '',
     this.images = const [],
+    this.forumOpen = false,
   });
 
   /// Parses the .NET PlaceDetailDto. Categories are resolved from the
@@ -72,6 +77,8 @@ class Place {
       topicLink: json['topicLink'] as String? ?? '',
       wikiLink: json['wikiLink'] as String? ?? '',
       moderation: Moderation.fromJson(json),
+      forumOpen:
+          (json['verified'] as bool? ?? false) || json['verifiedDate'] != null,
       images: [
         for (final image in json['images'] as List? ?? const [])
           RemoteImage.fromJson(image as Map<String, dynamic>),

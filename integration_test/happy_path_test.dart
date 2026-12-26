@@ -14,6 +14,7 @@ import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
+import 'package:memo_places_mobile/services/forum_repository.dart';
 import 'package:memo_places_mobile/services/location_service.dart';
 import 'package:memo_places_mobile/services/offline_sync_service.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
@@ -25,7 +26,7 @@ import 'package:memo_places_mobile/translations/codegen_loader.g.dart';
 import 'package:provider/provider.dart';
 
 /// Happy path: signed-in session → map shell → search a place → open its
-/// Memory Sheet → expand to the full details.
+/// Memory Sheet → expand to the full details → read a thread about it.
 ///
 /// The network is faked in-process (MockClient serving backend-shaped JSON)
 /// so the test needs no live backend. The session is seeded directly into
@@ -148,6 +149,31 @@ const _periods = [
   {'id': 6, 'name': 'II wojna światowa', 'nameEn': 'World War II', 'value': 'period_ww2', 'order': 1},
 ];
 
+const _thread = {
+  'id': 31,
+  'title': 'Old photograph',
+  'content': 'Does anyone know the year?',
+  'excerpt': 'Does anyone know the year?',
+  'createdAt': '2026-12-01T10:00:00+00:00',
+  'userId': 5,
+  'placeId': 12,
+  'authorName': 'Anna',
+  'likeCount': 2,
+  'commentCount': 1,
+  'lastReplyAt': '2026-12-02T10:00:00+00:00',
+  'likedByMe': false,
+};
+
+const _reply = {
+  'id': 41,
+  'content': 'It was taken in 1938.',
+  'createdAt': '2026-12-02T10:00:00+00:00',
+  'userId': 3,
+  'authorName': 'Explorer',
+  'likeCount': 0,
+  'likedByMe': false,
+};
+
 http.Response _json(Object body) => http.Response(jsonEncode(body), 200,
     headers: {'content-type': 'application/json'});
 
@@ -162,6 +188,9 @@ Future<http.Response> _router(http.Request request) async {
   if (path == '/api/v1/types') return _json(_types);
   if (path == '/api/v1/sortofs') return _json(_sortofs);
   if (path == '/api/v1/periods') return _json(_periods);
+  if (path == '/api/v1/posts') return _json([_thread]);
+  if (path == '/api/v1/posts/31') return _json(_thread);
+  if (path == '/api/v1/posts/31/comments') return _json([_reply]);
   return http.Response('not found', 404);
 }
 
@@ -187,6 +216,7 @@ void main() {
         assetLoader: const CodegenLoader(),
         fallbackLocale: const Locale('en'),
         startLocale: const Locale('en'),
+        ignorePluralRules: false,
         child: MultiProvider(
           providers: [
             ChangeNotifierProvider(
@@ -204,6 +234,9 @@ void main() {
                 create: (context) => PlacesRepository(
                     context.read<ApiClient>(),
                     context.read<CatalogRepository>())),
+            Provider<ForumRepository>(
+                create: (context) =>
+                    ForumRepository(context.read<ApiClient>())),
             Provider<OfflineSyncService>(
                 create: (context) =>
                     OfflineSyncService(context.read<PlacesRepository>())),
@@ -252,5 +285,18 @@ void main() {
     expect(find.text('Nazi concentration camp memorial site in Poznań.'),
         findsOneWidget);
     expect(find.text('World War II'), findsOneWidget);
+
+    // From the place to a conversation about it.
+    await tester.ensureVisible(find.text('Forum conversations'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Forum conversations'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1 thread'), findsOneWidget);
+    await tester.tap(find.text('Old photograph'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('It was taken in 1938.'), findsOneWidget);
+    expect(find.text('Write a reply…'), findsOneWidget);
   });
 }

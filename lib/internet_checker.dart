@@ -69,6 +69,21 @@ class _InternetCheckerState extends State<InternetChecker> {
   }
 }
 
+/// Name of routes the user comes back to after signing in from them.
+const keptAfterSignIn = 'kept-after-sign-in';
+
+/// Goes back to where the user was asked to sign in, or starts over when that
+/// was on the map.
+void continueSignedIn(BuildContext context) {
+  final navigator = Navigator.of(context);
+  var kept = false;
+  navigator.popUntil((route) {
+    kept = route.settings.name == keptAfterSignIn;
+    return kept || route.isFirst;
+  });
+  if (!kept) openAppFromStart(navigator.context);
+}
+
 /// Starts over after signing in or out. The old map has to go: left under the
 /// new one it would keep the only position stream, and a recording would lose
 /// its background mode.
