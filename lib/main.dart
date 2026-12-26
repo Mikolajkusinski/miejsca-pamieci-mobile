@@ -4,6 +4,7 @@ import 'package:memo_places_mobile/config/app_config.dart';
 import 'package:memo_places_mobile/theme/app_theme.dart';
 import 'package:memo_places_mobile/theme/theme_provider.dart';
 import 'package:memo_places_mobile/internet_checker.dart';
+import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
@@ -47,6 +48,7 @@ Future<void> _run() async {
 
   const sessionStore = SessionStore();
   final initialThemeMode = await ThemeProvider.loadSavedMode();
+  final initialTextSize = await ThemeProvider.loadSavedTextSize();
 
   runApp(
     EasyLocalization(
@@ -62,7 +64,10 @@ Future<void> _run() async {
       child: MultiProvider(
         providers: [
           ChangeNotifierProvider(
-            create: (_) => ThemeProvider(initialMode: initialThemeMode),
+            create: (_) => ThemeProvider(
+              initialMode: initialThemeMode,
+              initialTextSize: initialTextSize,
+            ),
           ),
           Provider<SessionStore>.value(value: sessionStore),
           Provider<AuthService>(
@@ -73,6 +78,9 @@ Future<void> _run() async {
               context.read<AuthService>(),
               onUnauthorized: sessionStore.clear,
             ),
+          ),
+          Provider<AccountRepository>(
+            create: (context) => AccountRepository(context.read<ApiClient>()),
           ),
           Provider<CatalogRepository>(
             create: (context) => CatalogRepository(context.read<ApiClient>()),
@@ -116,6 +124,20 @@ class MyApp extends StatelessWidget {
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: context.watch<ThemeProvider>().themeMode,
+      builder: (context, child) {
+        final size = context.watch<ThemeProvider>().textSize;
+        if (size == TextSize.base) return child!;
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            // On top of the size set in the phone.
+            textScaler: TextScaler.linear(
+              media.textScaler.scale(14) / 14 * size.scale,
+            ),
+          ),
+          child: child!,
+        );
+      },
       home: const InternetChecker(),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:memo_places_mobile/Objects/category.dart';
 import 'package:memo_places_mobile/Objects/moderation.dart';
+import 'package:memo_places_mobile/Objects/remote_image.dart';
 
 class Place {
   final int id;
@@ -18,7 +19,7 @@ class Place {
   final Category? periodCategory;
   final String topicLink;
   final String wikiLink;
-  List<String>? images;
+  final List<RemoteImage> images;
   final Moderation moderation;
 
   Place({
@@ -39,7 +40,7 @@ class Place {
     this.periodCategory,
     this.topicLink = '',
     this.wikiLink = '',
-    this.images,
+    this.images = const [],
   });
 
   /// Parses the .NET PlaceDetailDto. Categories are resolved from the
@@ -53,7 +54,6 @@ class Place {
     final typeId = (json['typeId'] as num).toInt();
     final sortofId = (json['sortofId'] as num).toInt();
     final periodId = (json['periodId'] as num).toInt();
-    final images = json['images'] as List?;
 
     return Place(
       id: (json['id'] as num).toInt(),
@@ -72,12 +72,10 @@ class Place {
       topicLink: json['topicLink'] as String? ?? '',
       wikiLink: json['wikiLink'] as String? ?? '',
       moderation: Moderation.fromJson(json),
-      images: images == null
-          ? null
-          : [
-              for (final image in images)
-                (image as Map<String, dynamic>)['url'] as String,
-            ],
+      images: [
+        for (final image in json['images'] as List? ?? const [])
+          RemoteImage.fromJson(image as Map<String, dynamic>),
+      ],
     );
   }
 }

@@ -101,7 +101,7 @@ void main() {
       expect(place.wikiLink, 'https://en.wikipedia.org/wiki/Fort_VII');
       expect(place.topicLink, '');
       expect(place.creationDate, '2024-05-12');
-      expect(place.images, [
+      expect(place.images.map((image) => image.url), [
         'https://cdn.example.com/place-images/fort7-1.jpg',
         'https://cdn.example.com/place-images/fort7-2.jpg',
       ]);
@@ -171,16 +171,17 @@ void main() {
       expect(seen!.url.path, '/api/v1/places/12');
     });
 
-    test('fetchImageUrls returns the url of each image DTO', () async {
-      final repo = repositoryWith((request) async => http.Response(
-          jsonEncode([
-            {'id': 1, 'imageKey': 'k1', 'url': 'https://cdn/x1.jpg'},
-            {'id': 2, 'imageKey': 'k2', 'url': 'https://cdn/x2.jpg'},
-          ]),
-          200));
+    test('deleteImage names both the place and the photo', () async {
+      http.Request? seen;
+      final repo = repositoryWith((request) async {
+        seen = request;
+        return http.Response('', 204);
+      });
 
-      expect(await repo.fetchImageUrls(12),
-          ['https://cdn/x1.jpg', 'https://cdn/x2.jpg']);
+      await repo.deleteImage(12, 34);
+
+      expect(seen!.method, 'DELETE');
+      expect(seen!.url.path, '/api/v1/places/12/images/34');
     });
   });
 }

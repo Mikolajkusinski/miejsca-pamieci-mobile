@@ -81,10 +81,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      await tester.drag(find.text("Test Place"), const Offset(-500, 0));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byIcon(Icons.delete_outlined));
+      await tester.tap(find.byTooltip(LocaleKeys.delete.tr()));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(LocaleKeys.delete.tr()));

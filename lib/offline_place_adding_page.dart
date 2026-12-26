@@ -27,6 +27,9 @@ class _OfflinePlaceAddingPageState extends State<OfflinePlaceAddingPage> {
   LatLng? _position;
   bool _isLoading = true;
 
+  /// Changes when the list has to be read again.
+  int _version = 0;
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +46,16 @@ class _OfflinePlaceAddingPageState extends State<OfflinePlaceAddingPage> {
       }
       _isLoading = false;
     });
+  }
+
+  Future<void> _add(LatLng position) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => OfflinePlaceForm(position, owner: widget.owner),
+      ),
+    );
+    if (mounted) setState(() => _version++);
   }
 
   @override
@@ -80,19 +93,13 @@ class _OfflinePlaceAddingPageState extends State<OfflinePlaceAddingPage> {
                     const SizedBox(height: 20),
                     if (position != null)
                       FilledButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (context) =>
-                                    OfflinePlaceForm(position)),
-                          );
-                        },
-                        icon: const Icon(Icons.add_location_alt_outlined),
+                        onPressed: () => _add(position),
+                        icon: const Icon(Icons.add_location_alt),
                         label: Text(LocaleKeys.add_place.tr()),
                       ),
                     const SizedBox(height: 16),
-                    Expanded(child: OfflinePlacesList(owner: widget.owner)),
+                    Expanded(child: OfflinePlacesList(
+                            key: ValueKey(_version), owner: widget.owner)),
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
                       onPressed: () {
@@ -103,11 +110,6 @@ class _OfflinePlaceAddingPageState extends State<OfflinePlaceAddingPage> {
                                   const InternetChecker()),
                         );
                       },
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(28)),
-                      ),
                       icon: const Icon(Icons.refresh),
                       label: Text(LocaleKeys.refresh.tr()),
                     ),

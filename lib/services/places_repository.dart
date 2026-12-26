@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:memo_places_mobile/Objects/place.dart';
+import 'package:memo_places_mobile/Objects/remote_image.dart';
 import 'package:memo_places_mobile/Objects/short_place.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
@@ -96,21 +97,16 @@ class PlacesRepository {
 
   Future<void> delete(int id) => _api.delete('/api/v1/places/$id');
 
-  /// Uploads sequentially (the endpoint takes one file per request) and
-  /// returns the number that succeeded before the first failure.
-  Future<int> uploadImages(int placeId, List<File> images) async {
-    var uploaded = 0;
-    for (final image in images) {
-      await _api.multipart('/api/v1/places/$placeId/images/', const {}, image);
-      uploaded++;
-    }
-    return uploaded;
+  /// Adds one photo and returns it as stored on the server.
+  Future<RemoteImage> uploadImage(int placeId, File image) async {
+    final json = await _api.multipart(
+      '/api/v1/places/$placeId/images/',
+      const {},
+      image,
+    );
+    return RemoteImage.fromJson(json as Map<String, dynamic>);
   }
 
-  Future<List<String>> fetchImageUrls(int placeId) async {
-    final json = (await _api.get('/api/v1/places/$placeId/images/')) as List;
-    return [
-      for (final image in json) (image as Map<String, dynamic>)['url'] as String
-    ];
-  }
+  Future<void> deleteImage(int placeId, int imageId) =>
+      _api.delete('/api/v1/places/$placeId/images/$imageId');
 }

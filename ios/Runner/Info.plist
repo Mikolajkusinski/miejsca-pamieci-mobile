@@ -59,17 +59,17 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera lets you photograph a place of memory when adding or editing it.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location shows nearby places of memory on the map and records the trail you walk.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Your photo library lets you attach existing photos to a place of memory.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
-	<true/>
-	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>

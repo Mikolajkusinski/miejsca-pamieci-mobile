@@ -13,6 +13,9 @@ const minMapZoom = 4.0;
 /// Zoom for a single place or the user's position.
 const pointZoom = 14.0;
 
+/// Zoom for pointing at a new place.
+const pickZoom = 16.0;
+
 /// Web Mercator position in logical pixels at [zoom] (256 px tiles).
 Offset project(LatLng point, double zoom) {
   final world = 256 * math.pow(2, zoom);

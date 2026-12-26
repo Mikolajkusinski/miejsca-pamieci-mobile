@@ -60,8 +60,8 @@ ThemeData _build(Brightness b) {
     ),
   );
 
-  OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
-      OutlineInputBorder(
+  _FieldBorder inputBorder(Color color, [double width = 1]) =>
+      _FieldBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: color, width: width),
       );
@@ -79,11 +79,13 @@ ThemeData _build(Brightness b) {
     extensions: [terra],
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
     appBarTheme: AppBarTheme(
-      centerTitle: true,
+      centerTitle: false,
       backgroundColor: background,
       foregroundColor: scheme.onSurface,
       elevation: 0,
-      titleTextStyle: textTheme.titleMedium,
+      titleTextStyle: textTheme.titleLarge,
+      titleSpacing: 4,
+      scrolledUnderElevation: 0,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -148,3 +150,48 @@ ThemeData _build(Brightness b) {
 
 final lightTheme = _build(Brightness.light);
 final darkTheme = _build(Brightness.dark);
+
+/// A frame around the whole field, with the label inside instead of on the
+/// line.
+class _FieldBorder extends OutlineInputBorder {
+  const _FieldBorder({super.borderSide, super.borderRadius});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  _FieldBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => _FieldBorder(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
+  );
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _FieldBorder
+      ? _FieldBorder(
+          borderSide: BorderSide.lerp(a.borderSide, borderSide, t),
+          borderRadius: BorderRadius.lerp(a.borderRadius, borderRadius, t)!,
+        )
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _FieldBorder
+      ? _FieldBorder(
+          borderSide: BorderSide.lerp(borderSide, b.borderSide, t),
+          borderRadius: BorderRadius.lerp(borderRadius, b.borderRadius, t)!,
+        )
+      : super.lerpTo(b, t);
+}

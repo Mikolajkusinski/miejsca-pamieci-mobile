@@ -93,7 +93,7 @@ class OfflineSyncService {
     for (final name in current.images) {
       final file = await _queue.imageFile(name);
       if (await file.exists()) {
-        await _places.uploadImages(remoteId, [file]);
+        await _places.uploadImage(remoteId, file);
       } else {
         logError('Offline photo is missing: $name', name: 'sync');
       }

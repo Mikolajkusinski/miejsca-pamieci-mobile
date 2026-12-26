@@ -5,10 +5,39 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:memo_places_mobile/theme/app_colors.dart';
 import 'package:memo_places_mobile/theme/app_theme.dart';
 
+/// Size of a pin; its tip is in the middle of the bottom edge.
+const pinSize = Size(26, 37);
+
+void paintPin(
+  Canvas canvas, {
+  required Color fill,
+  required Color border,
+  required Color dot,
+}) {
+  final shape = Path()
+    ..moveTo(13, .5)
+    ..cubicTo(6, .5, .5, 6, .5, 13)
+    ..relativeCubicTo(0, 5, 2.7, 8.3, 6, 12.5)
+    ..relativeCubicTo(2.6, 3.3, 4.8, 6.5, 5.4, 10.1)
+    ..relativeCubicTo(.2, 1.2, 2, 1.2, 2.2, 0)
+    ..relativeCubicTo(.6, -3.6, 2.8, -6.8, 5.4, -10.1)
+    ..relativeCubicTo(3.3, -4.2, 6, -7.5, 6, -12.5)
+    ..cubicTo(25.5, 6, 20, .5, 13, .5)
+    ..close();
+  canvas
+    ..drawPath(shape, Paint()..color = fill)
+    ..drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = border,
+    )
+    ..drawCircle(const Offset(13, 13), 5, Paint()..color = dot);
+}
+
 /// Draws pins, clusters and the position dot in the theme's colours. Each
 /// bitmap is drawn once; markers are rebuilt on every GPS update.
 class MarkerIcons {
-  static const _pinSize = Size(26, 37);
   static const _selectedScale = 1.5;
 
   final ColorScheme scheme;
@@ -46,7 +75,7 @@ class MarkerIcons {
     for (final verified in [true, false]) {
       for (final selected in [true, false]) {
         final scale = selected ? _selectedScale : 1.0;
-        await _draw('pin-$verified-$selected', _pinSize * scale, (canvas) {
+        await _draw('pin-$verified-$selected', pinSize * scale, (canvas) {
           canvas.scale(scale);
           _paintPin(canvas, verified: verified);
         });
@@ -98,27 +127,12 @@ class MarkerIcons {
   Color _fill(bool verified) => verified ? scheme.primary : terra.unverified;
   Color _glyph(bool verified) => verified ? scheme.onPrimary : AppColors.white;
 
-  void _paintPin(Canvas canvas, {required bool verified}) {
-    final shape = Path()
-      ..moveTo(13, .5)
-      ..cubicTo(6, .5, .5, 6, .5, 13)
-      ..relativeCubicTo(0, 5, 2.7, 8.3, 6, 12.5)
-      ..relativeCubicTo(2.6, 3.3, 4.8, 6.5, 5.4, 10.1)
-      ..relativeCubicTo(.2, 1.2, 2, 1.2, 2.2, 0)
-      ..relativeCubicTo(.6, -3.6, 2.8, -6.8, 5.4, -10.1)
-      ..relativeCubicTo(3.3, -4.2, 6, -7.5, 6, -12.5)
-      ..cubicTo(25.5, 6, 20, .5, 13, .5)
-      ..close();
-    canvas
-      ..drawPath(shape, Paint()..color = _fill(verified))
-      ..drawPath(
-        shape,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = verified ? terra.pinBorder : terra.unverifiedBorder,
-      )
-      ..drawCircle(const Offset(13, 13), 5, Paint()..color = _glyph(verified));
-  }
+  void _paintPin(Canvas canvas, {required bool verified}) => paintPin(
+    canvas,
+    fill: _fill(verified),
+    border: verified ? terra.pinBorder : terra.unverifiedBorder,
+    dot: _glyph(verified),
+  );
 
   void _paintCluster(Canvas canvas, double size, int count, bool verified) {
     final center = Offset(size / 2 + 5, size / 2 + 5);

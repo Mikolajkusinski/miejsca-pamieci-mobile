@@ -15,3 +15,10 @@ String formatDate(BuildContext context, String isoDate) {
     Localizations.localeOf(context).languageCode,
   ).format(date);
 }
+
+/// Hours, minutes and seconds: 01:14:20.
+String formatDuration(Duration time) => [
+  time.inHours,
+  time.inMinutes % 60,
+  time.inSeconds % 60,
+].map((part) => part.toString().padLeft(2, '0')).join(':');
