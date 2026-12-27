@@ -7,6 +7,7 @@ import 'package:memo_places_mobile/Objects/remote_image.dart';
 import 'package:memo_places_mobile/forms/photos_field.dart';
 import 'package:memo_places_mobile/services/catalog_repository.dart';
 import 'package:memo_places_mobile/shared/app_page.dart';
+import 'package:memo_places_mobile/shared/length_limit.dart';
 import 'package:memo_places_mobile/shared/safe_url.dart';
 import 'package:memo_places_mobile/theme/app_theme.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
@@ -107,11 +108,10 @@ class PlaceFormData {
 /// The one form body shared by every place and trail form, in the web app's
 /// sections. Wrap it in a `Form`; the save button belongs to the screen.
 class PlaceFormFields extends StatefulWidget {
-  /// Backend limit.
-  static const maxName = 64;
-
-  /// Same as in the web app; the backend has no limit.
-  static const maxDescription = 2000;
+  /// Backend limits.
+  static const maxName = 100;
+  static const maxDescription = 10000;
+  static const maxLink = 512;
 
   final PlaceFormData data;
   final Future<FormCatalogs> Function() loadCatalogs;
@@ -263,6 +263,7 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
           TextFormField(
             controller: data.nameController,
             maxLength: PlaceFormFields.maxName,
+            inputFormatters: const [LengthLimit(PlaceFormFields.maxName)],
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
               labelText: LocaleKeys.name.tr(),
@@ -298,6 +299,10 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
           TextFormField(
             controller: data.descriptionController,
             maxLength: PlaceFormFields.maxDescription,
+            inputFormatters: const [
+              LengthLimit(PlaceFormFields.maxDescription),
+            ],
+            buildCounter: lengthCounter(data.descriptionController),
             minLines: 4,
             maxLines: 12,
             textCapitalization: TextCapitalization.sentences,
@@ -314,7 +319,11 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
               controller: data.wikiLinkController,
               keyboardType: TextInputType.url,
               autocorrect: false,
-              decoration: InputDecoration(labelText: LocaleKeys.wiki_link.tr()),
+              maxLength: PlaceFormFields.maxLink,
+              decoration: InputDecoration(
+                labelText: LocaleKeys.wiki_link.tr(),
+                counterText: '',
+              ),
               validator: _linkValidator,
             ),
             _withTip(
@@ -322,7 +331,9 @@ class _PlaceFormFieldsState extends State<PlaceFormFields> {
                 controller: data.topicLinkController,
                 keyboardType: TextInputType.url,
                 autocorrect: false,
+                maxLength: PlaceFormFields.maxLink,
                 decoration: InputDecoration(
+                  counterText: '',
                   labelText: LocaleKeys.topic_link.tr(),
                 ),
                 validator: _linkValidator,

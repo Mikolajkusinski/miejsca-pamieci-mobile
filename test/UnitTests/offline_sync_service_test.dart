@@ -31,6 +31,8 @@ class StubAuthService implements AuthService {
 /// Fails for chosen place names or photos, with a chosen status code.
 class StubPlacesRepository extends PlacesRepository {
   final Map<String, int?> createErrors = {};
+  String? errorType;
+  int attempts = 0;
   final Map<String, int?> uploadErrors = {};
   final List<String> created = [];
   final List<String> uploaded = [];
@@ -45,8 +47,9 @@ class StubPlacesRepository extends PlacesRepository {
 
   @override
   Future<int> create(PlaceDraft draft) async {
+    attempts++;
     if (createErrors.containsKey(draft.placeName)) {
-      throw ApiException('refused', createErrors[draft.placeName]);
+      throw ApiException('refused', createErrors[draft.placeName], errorType);
     }
     created.add(draft.placeName);
     return created.length;
@@ -145,6 +148,27 @@ void main() {
 
     repo.createErrors.clear();
     expect((await sync.syncPlaces(me, retryRejected: true)).succeeded, 1);
+  });
+
+  test('a limit stops the run, and everything waits', () async {
+    for (final (status, type) in [
+      (429, null),
+      (409, ApiException.tooManyPending),
+    ]) {
+      repo.attempts = 0;
+      repo.errorType = type;
+      repo.createErrors['a$status'] = status;
+      await queue.add(offlinePlace('a$status'));
+      await queue.add(offlinePlace('b$status'));
+
+      final report = await sync.syncPlaces(me);
+      expect(report.waiting, 2);
+      expect(repo.attempts, 1);
+      expect((await queue.load()).map((place) => place.error), [null, null]);
+
+      repo.createErrors.clear();
+      expect((await sync.syncPlaces(me)).succeeded, 2);
+    }
   });
 
   test('an expired session does not mark places as refused', () async {

@@ -36,6 +36,11 @@ void main() {
       expect(parseSafeHttpUrl('http://'), isNull);
     });
 
+    test('rejects links with user info', () {
+      expect(
+          parseSafeHttpUrl('https://pl.wikipedia.org@evil.example'), isNull);
+    });
+
     test('rejects empty input', () {
       expect(parseSafeHttpUrl(''), isNull);
     });

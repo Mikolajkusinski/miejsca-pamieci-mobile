@@ -5,13 +5,14 @@ int? _int(Object? value) => (value as num?)?.toInt();
 DateTime? _date(Object? value) =>
     value == null ? null : DateTime.parse(value as String);
 
-/// A place as listed on the forum.
+/// A place as listed on the forum. While an edit of it waits for a moderator,
+/// others get it without the name, categories and photo.
 @immutable
 class ForumPlace {
   final int id;
-  final String name;
-  final int sortof;
-  final int period;
+  final String? name;
+  final int? sortof;
+  final int? period;
   final String? photo;
   final int threads;
   final DateTime? lastActivity;
@@ -28,9 +29,9 @@ class ForumPlace {
 
   factory ForumPlace.fromJson(Map<String, dynamic> json) => ForumPlace(
     id: _int(json['id'])!,
-    name: json['placeName'] as String,
-    sortof: _int(json['sortofId'])!,
-    period: _int(json['periodId'])!,
+    name: json['placeName'] as String?,
+    sortof: _int(json['sortofId']),
+    period: _int(json['periodId']),
     photo: json['thumbnailUrl'] as String?,
     threads: _int(json['threadCount']) ?? 0,
     lastActivity: _date(json['lastActivityAt']),

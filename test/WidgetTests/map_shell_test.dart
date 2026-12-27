@@ -23,6 +23,7 @@ import 'package:memo_places_mobile/forum/forum_page.dart';
 import 'package:memo_places_mobile/forum/forum_place_page.dart';
 import 'package:memo_places_mobile/map/map_islands.dart';
 import 'package:memo_places_mobile/map/map_shell.dart';
+import 'package:memo_places_mobile/map/map_selection.dart';
 import 'package:memo_places_mobile/map/memory_sheet.dart';
 import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_client.dart';
@@ -82,6 +83,9 @@ final _stubPlace = ShortPlace(
   period: 1,
   moderation: const Moderation(ModerationStatus.verified),
 );
+
+/// The list has fewer points.
+const _fullRoute = [LatLng(52.1, 21), LatLng(52.15, 21.1), LatLng(52.2, 21)];
 
 final _stubTrail = ShortTrail(
   id: 3,
@@ -153,8 +157,17 @@ class StubTrailsRepository extends TrailsRepository {
   Future<List<ShortTrail>> getAll() async => [_stubTrail];
 
   @override
-  Future<Trail> getById(int id) =>
-      throw StateError('The list already has the routes');
+  Future<Trail> getById(int id) async => Trail(
+    id: id,
+    trailName: _stubTrail.trailName,
+    description: '',
+    creationDate: _stubTrail.creationDate,
+    user: 0,
+    type: 1,
+    period: 1,
+    moderation: _stubTrail.moderation,
+    coordinates: _fullRoute,
+  );
 }
 
 class StubSessionStore extends SessionStore {
@@ -546,6 +559,26 @@ void main() {
     await tester.enterText(find.byType(TextField), 'szlak');
     await tester.pumpAndSettle();
     expect(find.text('Szlak fortów', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('the sheet of a trail hands its whole route to the map', (
+    tester,
+  ) async {
+    List<LatLng>? route;
+    await tester.pumpWidget(
+      Provider<TrailsRepository>(
+        create: (_) => StubTrailsRepository(),
+        child: MaterialApp(
+          home: MemorySheet(
+            selection: SelectedTrail(_stubTrail),
+            onClose: () {},
+            onRoute: (points) => route = points,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(route, _fullRoute);
   });
 
   testWidgets('dragging the sheet down closes it', (tester) async {

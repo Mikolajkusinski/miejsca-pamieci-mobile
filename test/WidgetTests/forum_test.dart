@@ -86,6 +86,9 @@ class FakeServer {
     _held = Completer();
   }
 
+  /// An edit of the place waits for a moderator.
+  bool placeHidden = false;
+
   /// Reads whose path ends with this fail.
   String? broken;
   final List<Uri> asked = [];
@@ -188,6 +191,8 @@ class FakeServer {
         return _json([
           {'id': 1, 'name': '${path.single} 1', 'order': 1},
         ]);
+      case ('GET', ['places', _]) when placeHidden:
+        return http.Response('', 404);
       case ('GET', ['places', _]):
         return _json({
           'id': 7,
@@ -211,10 +216,10 @@ class FakeServer {
             if (found)
               {
                 'id': 7,
-                'placeName': 'Kapliczka',
-                'typeId': 1,
-                'sortofId': 1,
-                'periodId': 1,
+                'placeName': placeHidden ? null : 'Kapliczka',
+                'typeId': placeHidden ? null : 1,
+                'sortofId': placeHidden ? null : 1,
+                'periodId': placeHidden ? null : 1,
                 'threadCount': threads.length,
                 'lastActivityAt': _ago(const Duration(minutes: 12)),
               },
@@ -423,6 +428,23 @@ void main() {
     await tester.tap(find.byTooltip('Wyczyść'));
     await tester.pumpAndSettle();
     expect(server.asked.last.queryParameters.containsKey('periodId'), isFalse);
+  });
+
+  testWidgets('a place with an edit waiting for a moderator stays listed', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const ForumPage(),
+      server: FakeServer()..placeHidden = true,
+    );
+    expect(find.text('2 wątki'), findsOneWidget);
+    await tester.tap(find.text('Miejsce czeka na zatwierdzenie'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Szczegóły tego miejsca są niedostępne'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('leads from the list to a place and back to the map', (

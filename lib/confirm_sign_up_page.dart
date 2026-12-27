@@ -111,7 +111,7 @@ class _ConfirmSignUpPageState extends State<ConfirmSignUpPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        LocaleKeys.code_sent_to.tr(
+                        LocaleKeys.code_sent_sign_up.tr(
                           namedArgs: {'email': widget.email},
                         ),
                         textAlign: TextAlign.center,

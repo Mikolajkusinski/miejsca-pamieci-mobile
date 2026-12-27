@@ -9,7 +9,6 @@
   "confirm": "Confirm",
   "save": "Save",
   "account_created_succes": "Account successfully created!",
-  "account_exist": "Account already exist!",
   "restart_password": "Restart Password",
   "enter_email": "Enter email",
   "enter_pass": "Enter password",
@@ -31,10 +30,9 @@
   "create_account": "Create account now",
   "sign_account": "Sign In now",
   "or": "Or continue with",
-  "username": "Username",
+  "username": "Public nickname",
   "cancel": "Cancel",
   "title": "Title",
-  "enter_username": "Enter username",
   "succes_added_trail": "Trail edited successfully",
   "edit_trail": "Edit trail",
   "succes_trail_added": "Trail added successfully",
@@ -189,7 +187,6 @@
   "could_not_add": "Could not be added",
   "password_code_row": "We’ll send a code to your e-mail",
   "password_code_info": "We’ll send a code to {email}. You’ll enter it on the next screen with your new password.",
-  "username_rules": "Use only letters, digits, spaces, dots, hyphens and underscores.",
   "send": "Send",
   "your_email": "Your e-mail",
   "record_pause": "Pause",
@@ -291,5 +288,17 @@
   "time_weeks": {
     "one": "1 week ago",
     "other": "{} weeks ago"
-  }
+  },
+  "nickname_hint": "Everyone sees it next to what you add. It need not be your real name.",
+  "nickname_rules": "Use letters, digits, spaces and . - _ '",
+  "nickname_taken": "Someone already has this nickname. Choose another one.",
+  "nickname_refused": "This nickname can’t be used. It must not look like the name of the people who run the service or mix alphabets within a word.",
+  "too_many_requests": "You are doing this too often. Please try again in a while.",
+  "too_many_pending": "Too many of your entries are waiting for approval. You can add more once some are reviewed.",
+  "forum_place_pending": "Place awaiting approval",
+  "forum_place_hidden": "The details of this place are not available. They may be waiting for approval.",
+  "totp_title": "Two-step verification",
+  "totp_info": "Enter the code from your authenticator app. If you no longer have it, contact us.",
+  "totp_code": "Code from the app",
+  "code_sent_sign_up": "We sent a code to {email}. No code? Check your spam folder. You may also already have an account: sign in or reset your password."
 }

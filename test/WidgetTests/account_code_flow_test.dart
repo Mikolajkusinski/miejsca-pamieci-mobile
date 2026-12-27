@@ -10,12 +10,15 @@ import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/services/session_store.dart';
 import 'package:memo_places_mobile/sign_in.dart';
 import 'package:memo_places_mobile/sign_up.dart';
+import 'package:memo_places_mobile/totp_page.dart';
+import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
 
 /// Records calls; the account starts unconfirmed.
 class FakeAuthService implements AuthService {
   final List<String> calls = [];
   bool confirmed = false;
+  bool twoStep = false;
 
   @override
   bool get isConfigured => true;
@@ -43,7 +46,16 @@ class FakeAuthService implements AuthService {
   Future<Session> signIn(String email, String password) async {
     calls.add('signIn $email');
     if (!confirmed) throw const AccountNotConfirmedException('confirm first');
+    if (twoStep) throw const TotpRequiredException('code');
     return Session(user: User(id: 0, username: 'a', email: email));
+  }
+
+  @override
+  Future<Session> confirmTotp(String code) async {
+    calls.add('totp $code');
+    if (code == '000000') throw const ApiException('too late', 401);
+    if (code != '123456') throw const ApiException('wrong code');
+    return const Session(user: User(id: 0, username: 'a', email: 'a@b.pl'));
   }
 
   @override
@@ -110,6 +122,42 @@ void main() {
     expect(find.byType(ConfirmSignUpPage), findsOneWidget);
     expect(auth.calls, ['signIn ala@example.com', 'resend ala@example.com']);
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('an account with two-step verification asks for a code',
+      (tester) async {
+    auth
+      ..confirmed = true
+      ..twoStep = true;
+    await open(tester, SignIn(togglePages: () {}));
+    await tester.enterText(find.byType(TextField).at(0), 'ala@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'Password1');
+    await submit(tester);
+    expect(find.byType(TotpPage), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '999999');
+    await submit(tester);
+    expect(find.byType(TotpPage), findsOneWidget);
+
+    // Cognito no longer waits for the code: back to the password.
+    await tester.enterText(find.byType(TextField), '000000');
+    await submit(tester);
+    expect(find.byType(TotpPage), findsNothing);
+    expect(find.byType(SignIn), findsOneWidget);
+    expect(auth.calls, ['signIn ala@example.com', 'totp 999999', 'totp 000000']);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('an e-mail address is no public nickname', (tester) async {
+    await open(tester, SignUp(togglePages: () {}));
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'ala@example.com');
+    await tester.enterText(fields.at(1), 'ala@example.com');
+    await tester.enterText(fields.at(2), 'Password1');
+    await tester.enterText(fields.at(3), 'Password1');
+    await submit(tester);
+    expect(auth.calls, isEmpty);
+    expect(find.text(LocaleKeys.nickname_rules), findsOneWidget);
   });
 
   testWidgets('a wrong code keeps the screen open', (tester) async {

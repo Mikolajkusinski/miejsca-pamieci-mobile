@@ -14,7 +14,10 @@ abstract class AuthService {
   /// runs in anonymous, map-browsing-only mode.
   bool get isConfigured;
 
+  /// Throws [TotpRequiredException] when the account also takes a code from an
+  /// authenticator app; [confirmTotp] then finishes signing in.
   Future<Session> signIn(String email, String password);
+  Future<Session> confirmTotp(String code);
   Future<void> signUp(
       {required String email,
       required String username,
@@ -68,6 +71,10 @@ class CognitoAuthService implements AuthService {
           throw AccountNotConfirmedException(
               LocaleKeys.account_not_confirmed.tr());
         }
+        if (result.nextStep.signInStep ==
+            AuthSignInStep.confirmSignInWithTotpMfaCode) {
+          throw TotpRequiredException(LocaleKeys.totp_info.tr());
+        }
         throw ApiException(LocaleKeys.alert_error.tr());
       }
       return await _buildAndPersistSession();
@@ -78,6 +85,24 @@ class CognitoAuthService implements AuthService {
       if (e.runtimeType.toString().contains('InvalidState')) {
         await Amplify.Auth.signOut();
         return signIn(email, password);
+      }
+      throw mapAuthError(e);
+    }
+  }
+
+  @override
+  Future<Session> confirmTotp(String code) async {
+    _ensureConfigured();
+    try {
+      final result = await Amplify.Auth.confirmSignIn(confirmationValue: code);
+      if (!result.isSignedIn) throw ApiException(LocaleKeys.alert_error.tr());
+      return await _buildAndPersistSession();
+    } on ApiException {
+      rethrow;
+    } on Exception catch (e) {
+      // Cognito waits a few minutes for the code, and not for ever.
+      if (e.runtimeType.toString().contains('NotAuthorized')) {
+        throw ApiException(LocaleKeys.session_expired.tr(), 401);
       }
       throw mapAuthError(e);
     }
@@ -100,6 +125,9 @@ class CognitoAuthService implements AuthService {
         }),
       );
     } on Exception catch (e) {
+      // Nobody should learn here who has an account: the next screen reads the
+      // same either way.
+      if (e.runtimeType.toString().contains('UsernameExists')) return;
       throw mapAuthError(e);
     }
   }
@@ -111,6 +139,10 @@ class CognitoAuthService implements AuthService {
     try {
       await Amplify.Auth.confirmSignUp(username: email, confirmationCode: code);
     } on Exception catch (e) {
+      // Also an account that is confirmed already; see signUp.
+      if (e.runtimeType.toString().contains('NotAuthorized')) {
+        throw ApiException(LocaleKeys.code_invalid.tr());
+      }
       throw mapAuthError(e);
     }
   }
@@ -121,6 +153,8 @@ class CognitoAuthService implements AuthService {
     try {
       await Amplify.Auth.resendSignUpCode(username: email);
     } on Exception catch (e) {
+      // Confirmed already; see signUp.
+      if (e.runtimeType.toString().contains('InvalidParameter')) return;
       throw mapAuthError(e);
     }
   }
@@ -230,6 +264,11 @@ class AccountNotConfirmedException extends ApiException {
   const AccountNotConfirmedException(super.message);
 }
 
+/// The password was right; the account also takes a code from an app.
+class TotpRequiredException extends ApiException {
+  const TotpRequiredException(super.message);
+}
+
 /// Maps Amplify exceptions to localized [ApiException]s. Matching is by type
 /// name because the concrete Cognito exception classes are not all exported.
 ApiException mapAuthError(Exception error) {
@@ -237,10 +276,6 @@ ApiException mapAuthError(Exception error) {
   if (typeName.contains('NotAuthorized') ||
       typeName.contains('UserNotFound')) {
     return ApiException(LocaleKeys.bad_credentials.tr());
-  }
-  if (typeName.contains('UsernameExists') ||
-      typeName.contains('AliasExists')) {
-    return ApiException(LocaleKeys.account_exist.tr());
   }
   if (typeName.contains('UserNotConfirmed')) {
     return AccountNotConfirmedException(LocaleKeys.account_not_confirmed.tr());

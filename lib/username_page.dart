@@ -4,6 +4,7 @@ import 'package:memo_places_mobile/services/account_repository.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/busy_overlay.dart';
+import 'package:memo_places_mobile/shared/nickname.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,13 @@ class UsernamePage extends StatefulWidget {
 
 class _UsernamePageState extends State<UsernamePage> {
   final _formKey = GlobalKey<FormState>();
-  late final _controller = TextEditingController(text: widget.username);
+  late final _controller = TextEditingController(
+    // Without a nickname the server gives a stand-in, "user #5".
+    text: isNickname(widget.username) ? widget.username : '',
+  );
+
+  /// Why the server refused the name.
+  String? _refused;
 
   @override
   void dispose() {
@@ -33,43 +40,50 @@ class _UsernamePageState extends State<UsernamePage> {
     final account = context.read<AccountRepository>();
     final username = _controller.text.trim();
     try {
-      await runWithBusyOverlay(context, () => account.rename(username));
+      late final String saved;
+      await runWithBusyOverlay(context, () async {
+        saved = (await account.rename(username)).username;
+      });
       showSuccessToast(LocaleKeys.changes_succes_sent.tr());
-      if (mounted) Navigator.pop(context, username);
+      if (mounted) Navigator.pop(context, saved.isEmpty ? username : saved);
     } on ApiException catch (error) {
-      showErrorToast(error.message);
+      final refused = switch (error.statusCode) {
+        409 => LocaleKeys.nickname_taken.tr(),
+        400 => LocaleKeys.nickname_refused.tr(),
+        _ => null,
+      };
+      if (refused == null) {
+        showErrorToast(error.message);
+      } else if (mounted) {
+        setState(() => _refused = refused);
+      }
     }
-  }
-
-  String? _validate(String? value) {
-    final name = value?.trim() ?? '';
-    if (name.isEmpty) return LocaleKeys.field_required.tr();
-    if (!AccountRepository.usernamePattern.hasMatch(name)) {
-      return LocaleKeys.username_rules.tr();
-    }
-    return null;
   }
 
   @override
   Widget build(BuildContext context) => AppPage.scroll(
     title: LocaleKeys.username.tr(),
-    action: FilledButton(
-      onPressed: _save,
-      child: Text(LocaleKeys.save.tr()),
-    ),
+    action: FilledButton(onPressed: _save, child: Text(LocaleKeys.save.tr())),
     children: [
       Form(
         key: _formKey,
         child: TextFormField(
           controller: _controller,
           autofocus: true,
-          maxLength: AccountRepository.maxUsername,
+          maxLength: maxNickname,
+          smartQuotesType: SmartQuotesType.disabled,
+          forceErrorText: _refused,
+          onChanged: (_) {
+            if (_refused != null) setState(() => _refused = null);
+          },
           decoration: InputDecoration(
             labelText: LocaleKeys.username.tr(),
+            helperText: LocaleKeys.nickname_hint.tr(),
+            helperMaxLines: 3,
             errorMaxLines: 3,
             counterText: '',
           ),
-          validator: _validate,
+          validator: validateNickname,
           onFieldSubmitted: (_) => _save(),
         ),
       ),

@@ -13,7 +13,6 @@ abstract class  LocaleKeys {
   static const confirm = 'confirm';
   static const save = 'save';
   static const account_created_succes = 'account_created_succes';
-  static const account_exist = 'account_exist';
   static const restart_password = 'restart_password';
   static const enter_email = 'enter_email';
   static const enter_pass = 'enter_pass';
@@ -39,7 +38,6 @@ abstract class  LocaleKeys {
   static const username = 'username';
   static const cancel = 'cancel';
   static const title = 'title';
-  static const enter_username = 'enter_username';
   static const succes_added_trail = 'succes_added_trail';
   static const edit_trail = 'edit_trail';
   static const succes_trail_added = 'succes_trail_added';
@@ -193,7 +191,6 @@ abstract class  LocaleKeys {
   static const could_not_add = 'could_not_add';
   static const password_code_row = 'password_code_row';
   static const password_code_info = 'password_code_info';
-  static const username_rules = 'username_rules';
   static const send = 'send';
   static const your_email = 'your_email';
   static const record_pause = 'record_pause';
@@ -272,5 +269,17 @@ abstract class  LocaleKeys {
   static const time_yesterday = 'time_yesterday';
   static const time_days = 'time_days';
   static const time_weeks = 'time_weeks';
+  static const nickname_hint = 'nickname_hint';
+  static const nickname_rules = 'nickname_rules';
+  static const nickname_taken = 'nickname_taken';
+  static const nickname_refused = 'nickname_refused';
+  static const too_many_requests = 'too_many_requests';
+  static const too_many_pending = 'too_many_pending';
+  static const forum_place_pending = 'forum_place_pending';
+  static const forum_place_hidden = 'forum_place_hidden';
+  static const totp_title = 'totp_title';
+  static const totp_info = 'totp_info';
+  static const totp_code = 'totp_code';
+  static const code_sent_sign_up = 'code_sent_sign_up';
 
 }

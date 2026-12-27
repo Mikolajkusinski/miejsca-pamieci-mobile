@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 
-/// The six-digit code Cognito sends by e-mail.
+/// A six-digit code: from Cognito's e-mail unless [label] says otherwise.
 class CodeField extends StatelessWidget {
   static const length = 6;
 
   final TextEditingController controller;
+  final String? label;
 
-  const CodeField({super.key, required this.controller});
+  const CodeField({super.key, required this.controller, this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +23,7 @@ class CodeField extends StatelessWidget {
         LengthLimitingTextInputFormatter(length),
       ],
       decoration: InputDecoration(
-        labelText: LocaleKeys.enter_code.tr(),
+        labelText: label ?? LocaleKeys.enter_code.tr(),
         prefixIcon: const Icon(Icons.pin_outlined),
       ),
       validator: (value) => value?.length == length

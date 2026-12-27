@@ -25,7 +25,6 @@ class CodegenLoader extends AssetLoader{
   "confirm": "Bestätigen",
   "save": "Speichern",
   "account_created_succes": "Konto erfolgreich erstellt!",
-  "account_exist": "Konto existiert bereits!",
   "restart_password": "Passwort zurücksetzen",
   "enter_email": "E-Mail eingeben",
   "enter_pass": "Passwort eingeben",
@@ -48,10 +47,9 @@ class CodegenLoader extends AssetLoader{
   "create_account": "Jetzt Konto erstellen",
   "sign_account": "Jetzt anmelden",
   "or": "Oder weiter mit",
-  "username": "Benutzername",
+  "username": "Öffentlicher Spitzname",
   "cancel": "Abbrechen",
   "title": "Titel",
-  "enter_username": "Benutzernamen eingeben",
   "succes_added_trail": "Pfad erfolgreich bearbeitet",
   "edit_trail": "Strecke bearbeiten",
   "succes_trail_added": "Pfad erfolgreich hinzugefügt",
@@ -205,7 +203,6 @@ class CodegenLoader extends AssetLoader{
   "could_not_add": "Konnte nicht hinzugefügt werden",
   "password_code_row": "Wir senden einen Code an Ihre E-Mail",
   "password_code_info": "Wir senden einen Code an {email}. Sie geben ihn auf dem nächsten Bildschirm zusammen mit dem neuen Passwort ein.",
-  "username_rules": "Verwenden Sie nur Buchstaben, Ziffern, Leerzeichen, Punkte, Binde- und Unterstriche.",
   "send": "Senden",
   "your_email": "Ihre E-Mail",
   "record_pause": "Pause",
@@ -307,7 +304,19 @@ class CodegenLoader extends AssetLoader{
   "time_weeks": {
     "one": "vor 1 Woche",
     "other": "vor {} Wochen"
-  }
+  },
+  "nickname_hint": "Alle sehen ihn bei Ihren Beiträgen. Es muss nicht Ihr echter Name sein.",
+  "nickname_rules": "Verwenden Sie Buchstaben, Ziffern, Leerzeichen und . - _ '",
+  "nickname_taken": "Diesen Spitznamen hat schon jemand. Wählen Sie einen anderen.",
+  "nickname_refused": "Dieser Spitzname ist nicht möglich. Er darf nicht wie der Name der Betreiber aussehen und in einem Wort keine Alphabete mischen.",
+  "too_many_requests": "Das war zu oft hintereinander. Bitte versuchen Sie es später erneut.",
+  "too_many_pending": "Zu viele Ihrer Einträge warten auf Freigabe. Sie können weitere hinzufügen, sobald einige geprüft wurden.",
+  "forum_place_pending": "Ort wartet auf Freigabe",
+  "forum_place_hidden": "Die Details dieses Ortes sind nicht verfügbar. Möglicherweise warten sie auf Freigabe.",
+  "totp_title": "Bestätigung in zwei Schritten",
+  "totp_info": "Geben Sie den Code aus Ihrer Authenticator-App ein. Wenn Sie sie nicht mehr haben, schreiben Sie uns.",
+  "totp_code": "Code aus der App",
+  "code_sent_sign_up": "Wir haben einen Code an {email} gesendet. Kein Code? Prüfen Sie den Spam-Ordner. Vielleicht haben Sie auch schon ein Konto: Melden Sie sich an oder setzen Sie Ihr Passwort zurück."
 };
 static const Map<String,dynamic> _ru = {
   "message_sent_succes": "Сообщение успешно отправлено",
@@ -320,7 +329,6 @@ static const Map<String,dynamic> _ru = {
   "confirm": "Подтвердить",
   "save": "Сохранить",
   "account_created_succes": "Учетная запись успешно создана!",
-  "account_exist": "Учетная запись уже существует!",
   "stored_places_upload_succes": "Места успешно загружены",
   "restart_password": "Сбросить пароль",
   "enter_email": "Введите email",
@@ -343,10 +351,9 @@ static const Map<String,dynamic> _ru = {
   "create_account": "Создать аккаунт сейчас",
   "sign_account": "Войти сейчас",
   "or": "Или продолжить с",
-  "username": "Имя пользователя",
+  "username": "Публичный псевдоним",
   "cancel": "Отмена",
   "title": "Заголовок",
-  "enter_username": "Введите имя пользователя",
   "succes_added_trail": "Маршрут успешно отредактирован",
   "edit_trail": "Изменить маршрут",
   "succes_trail_added": "Маршрут успешно добавлен",
@@ -500,7 +507,6 @@ static const Map<String,dynamic> _ru = {
   "could_not_add": "Не удалось добавить",
   "password_code_row": "Отправим код на вашу почту",
   "password_code_info": "Мы отправим код на адрес {email}. Введите его на следующем экране вместе с новым паролем.",
-  "username_rules": "Используйте только буквы, цифры, пробелы, точки, дефисы и подчёркивания.",
   "send": "Отправить",
   "your_email": "Ваш e-mail",
   "record_pause": "Пауза",
@@ -618,7 +624,19 @@ static const Map<String,dynamic> _ru = {
     "few": "{} недели назад",
     "many": "{} недель назад",
     "other": "{} недели назад"
-  }
+  },
+  "nickname_hint": "Его видят все рядом с тем, что вы добавляете. Настоящее имя указывать не обязательно.",
+  "nickname_rules": "Используйте буквы, цифры, пробелы и знаки . - _ '",
+  "nickname_taken": "Такой псевдоним уже занят. Выберите другой.",
+  "nickname_refused": "Этот псевдоним использовать нельзя. Он не должен быть похож на имя тех, кто ведёт сервис, или смешивать алфавиты в одном слове.",
+  "too_many_requests": "Вы делаете это слишком часто. Попробуйте снова через некоторое время.",
+  "too_many_pending": "Слишком много ваших записей ожидает одобрения. Вы сможете добавить новые, когда часть из них проверят.",
+  "forum_place_pending": "Место ожидает одобрения",
+  "forum_place_hidden": "Сведения об этом месте недоступны. Возможно, они ожидают одобрения.",
+  "totp_title": "Двухэтапная проверка",
+  "totp_info": "Введите код из приложения-аутентификатора. Если у вас больше нет к нему доступа, напишите нам.",
+  "totp_code": "Код из приложения",
+  "code_sent_sign_up": "Мы отправили код на {email}. Код не пришёл? Проверьте папку «Спам». Возможно также, что у вас уже есть аккаунт: войдите или сбросьте пароль."
 };
 static const Map<String,dynamic> _pl = {
   "message_sent_succes": "Wiadomość wysłana pomyślnie",
@@ -642,7 +660,6 @@ static const Map<String,dynamic> _pl = {
   "google_maps_error": "Nie można uruchomić Google Maps",
   "description": "Opis",
   "account_created_succes": "Konto zostało pomyślnie utworzone!",
-  "account_exist": "Konto już istnieje!",
   "succes_place_edited": "Miejsce edytowane pomyślnie",
   "sign_up": "Zarejestruj się",
   "sign_in": "Zaloguj się",
@@ -654,10 +671,9 @@ static const Map<String,dynamic> _pl = {
   "create_account": "Załóż teraz konto",
   "sign_account": "Zaloguj się teraz",
   "or": "Albo kontynuuj z",
-  "username": "Nazwa użytkownika",
+  "username": "Publiczny pseudonim",
   "cancel": "Anuluj",
   "title": "Tytuł",
-  "enter_username": "Wprowadź nazwę użytkownika",
   "succes_added_trail": "Szlak edytowany pomyślnie",
   "edit_trail": "Edytuj szlak",
   "succes_trail_added": "Szlak dodany pomyślnie",
@@ -811,7 +827,6 @@ static const Map<String,dynamic> _pl = {
   "could_not_add": "Nie udało się dodać",
   "password_code_row": "Wyślemy kod na Twój e-mail",
   "password_code_info": "Wyślemy kod na adres {email}. Wpiszesz go na następnym ekranie razem z nowym hasłem.",
-  "username_rules": "Użyj tylko liter, cyfr, spacji, kropek, myślników i podkreśleń.",
   "send": "Wyślij",
   "your_email": "Twój e-mail",
   "record_pause": "Pauza",
@@ -929,7 +944,19 @@ static const Map<String,dynamic> _pl = {
     "few": "{} tygodnie temu",
     "many": "{} tygodni temu",
     "other": "{} tygodnie temu"
-  }
+  },
+  "nickname_hint": "Widzą go wszyscy przy tym, co dodajesz. Nie musi to być prawdziwe imię.",
+  "nickname_rules": "Użyj liter, cyfr, spacji i znaków . - _ '",
+  "nickname_taken": "Ktoś już ma taki pseudonim. Wybierz inny.",
+  "nickname_refused": "Nie można użyć tego pseudonimu. Nie może wyglądać jak nazwa obsługi serwisu ani mieszać alfabetów w jednym słowie.",
+  "too_many_requests": "Robisz to zbyt często. Spróbuj ponownie za jakiś czas.",
+  "too_many_pending": "Zbyt wiele Twoich zgłoszeń czeka na zatwierdzenie. Kolejne dodasz, gdy część z nich zostanie sprawdzona.",
+  "forum_place_pending": "Miejsce czeka na zatwierdzenie",
+  "forum_place_hidden": "Szczegóły tego miejsca są niedostępne. Mogą czekać na zatwierdzenie.",
+  "totp_title": "Weryfikacja dwuetapowa",
+  "totp_info": "Wpisz kod z aplikacji uwierzytelniającej. Jeśli nie masz już do niej dostępu, napisz do nas.",
+  "totp_code": "Kod z aplikacji",
+  "code_sent_sign_up": "Wysłaliśmy kod na adres {email}. Nie ma go? Sprawdź spam. Możliwe też, że masz już konto: zaloguj się lub zresetuj hasło."
 };
 static const Map<String,dynamic> _en = {
   "message_sent_succes": "Message successfully sent",
@@ -942,7 +969,6 @@ static const Map<String,dynamic> _en = {
   "confirm": "Confirm",
   "save": "Save",
   "account_created_succes": "Account successfully created!",
-  "account_exist": "Account already exist!",
   "restart_password": "Restart Password",
   "enter_email": "Enter email",
   "enter_pass": "Enter password",
@@ -964,10 +990,9 @@ static const Map<String,dynamic> _en = {
   "create_account": "Create account now",
   "sign_account": "Sign In now",
   "or": "Or continue with",
-  "username": "Username",
+  "username": "Public nickname",
   "cancel": "Cancel",
   "title": "Title",
-  "enter_username": "Enter username",
   "succes_added_trail": "Trail edited successfully",
   "edit_trail": "Edit trail",
   "succes_trail_added": "Trail added successfully",
@@ -1122,7 +1147,6 @@ static const Map<String,dynamic> _en = {
   "could_not_add": "Could not be added",
   "password_code_row": "We’ll send a code to your e-mail",
   "password_code_info": "We’ll send a code to {email}. You’ll enter it on the next screen with your new password.",
-  "username_rules": "Use only letters, digits, spaces, dots, hyphens and underscores.",
   "send": "Send",
   "your_email": "Your e-mail",
   "record_pause": "Pause",
@@ -1224,7 +1248,19 @@ static const Map<String,dynamic> _en = {
   "time_weeks": {
     "one": "1 week ago",
     "other": "{} weeks ago"
-  }
+  },
+  "nickname_hint": "Everyone sees it next to what you add. It need not be your real name.",
+  "nickname_rules": "Use letters, digits, spaces and . - _ '",
+  "nickname_taken": "Someone already has this nickname. Choose another one.",
+  "nickname_refused": "This nickname can’t be used. It must not look like the name of the people who run the service or mix alphabets within a word.",
+  "too_many_requests": "You are doing this too often. Please try again in a while.",
+  "too_many_pending": "Too many of your entries are waiting for approval. You can add more once some are reviewed.",
+  "forum_place_pending": "Place awaiting approval",
+  "forum_place_hidden": "The details of this place are not available. They may be waiting for approval.",
+  "totp_title": "Two-step verification",
+  "totp_info": "Enter the code from your authenticator app. If you no longer have it, contact us.",
+  "totp_code": "Code from the app",
+  "code_sent_sign_up": "We sent a code to {email}. No code? Check your spam folder. You may also already have an account: sign in or reset your password."
 };
 static const Map<String, Map<String,dynamic>> mapLocales = {"de": _de, "ru": _ru, "pl": _pl, "en": _en};
 }

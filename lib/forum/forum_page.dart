@@ -269,7 +269,7 @@ class _PlaceCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final language = Localizations.localeOf(context).languageCode;
     final last = place.lastActivity;
-    Category? find(List<Category>? categories, int id) =>
+    Category? find(List<Category>? categories, int? id) =>
         categories?.where((category) => category.id == id).firstOrNull;
     return AppCard(
       padding: EdgeInsets.zero,
@@ -284,12 +284,12 @@ class _PlaceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  place.name,
+                  place.name ?? LocaleKeys.forum_place_pending.tr(),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleMedium!.copyWith(fontSize: 16),
                 ),
-                const SizedBox(height: 6),
+                if (place.name != null) const SizedBox(height: 6),
                 CategoryChips([
                   for (final category in [
                     find(catalogs?.sortofs, place.sortof),
