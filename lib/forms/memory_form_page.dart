@@ -235,8 +235,11 @@ Future<void> sendPhotos(
     }
   } on ApiException catch (error) {
     throw ApiException(
-      LocaleKeys.images_upload_failed.tr(),
+      error.isLimit
+          ? '${LocaleKeys.images_upload_failed.tr()} ${error.message}'
+          : LocaleKeys.images_upload_failed.tr(),
       error.statusCode,
+      error.type,
     );
   }
 }

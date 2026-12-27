@@ -25,6 +25,9 @@ class MemorySheet extends StatefulWidget {
   final LatLng? userPosition;
   final VoidCallback onClose;
 
+  /// Called with the whole route of a trail; the list has a simplified one.
+  final ValueChanged<List<LatLng>>? onRoute;
+
   /// Opens the conversations about the place.
   final VoidCallback? onForum;
 
@@ -33,6 +36,7 @@ class MemorySheet extends StatefulWidget {
     required this.selection,
     required this.onClose,
     this.userPosition,
+    this.onRoute,
     this.onForum,
   });
 
@@ -55,7 +59,9 @@ class _MemorySheetState extends State<MemorySheet> {
   Future<void> _load() async {
     try {
       final detail = await _fetch();
-      if (mounted) setState(() => _detail = detail);
+      if (!mounted) return;
+      setState(() => _detail = detail);
+      if (detail.isTrail) widget.onRoute?.call(detail.points);
     } on Exception catch (error) {
       if (mounted) setState(() => _error = error);
     }

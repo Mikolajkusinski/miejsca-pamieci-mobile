@@ -6,6 +6,7 @@ import 'package:memo_places_mobile/forum/forum_member.dart';
 import 'package:memo_places_mobile/forum/forum_widgets.dart';
 import 'package:memo_places_mobile/forum/thread_form.dart';
 import 'package:memo_places_mobile/forum/thread_page.dart';
+import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/forum_repository.dart';
 import 'package:memo_places_mobile/services/places_repository.dart';
 import 'package:memo_places_mobile/shared/app_page.dart';
@@ -72,7 +73,13 @@ class _ForumPlacePageState extends State<ForumPlacePage>
         _error = null;
       });
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      final hidden = error is ApiException && error.statusCode == 404;
+      setState(() {
+        _error = hidden
+            ? ApiException(LocaleKeys.forum_place_hidden.tr(), 404)
+            : error;
+      });
     }
   }
 

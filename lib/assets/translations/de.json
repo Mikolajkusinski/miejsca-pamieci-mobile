@@ -9,7 +9,6 @@
   "confirm": "Bestätigen",
   "save": "Speichern",
   "account_created_succes": "Konto erfolgreich erstellt!",
-  "account_exist": "Konto existiert bereits!",
   "restart_password": "Passwort zurücksetzen",
   "enter_email": "E-Mail eingeben",
   "enter_pass": "Passwort eingeben",
@@ -32,10 +31,9 @@
   "create_account": "Jetzt Konto erstellen",
   "sign_account": "Jetzt anmelden",
   "or": "Oder weiter mit",
-  "username": "Benutzername",
+  "username": "Öffentlicher Spitzname",
   "cancel": "Abbrechen",
   "title": "Titel",
-  "enter_username": "Benutzernamen eingeben",
   "succes_added_trail": "Pfad erfolgreich bearbeitet",
   "edit_trail": "Strecke bearbeiten",
   "succes_trail_added": "Pfad erfolgreich hinzugefügt",
@@ -189,7 +187,6 @@
   "could_not_add": "Konnte nicht hinzugefügt werden",
   "password_code_row": "Wir senden einen Code an Ihre E-Mail",
   "password_code_info": "Wir senden einen Code an {email}. Sie geben ihn auf dem nächsten Bildschirm zusammen mit dem neuen Passwort ein.",
-  "username_rules": "Verwenden Sie nur Buchstaben, Ziffern, Leerzeichen, Punkte, Binde- und Unterstriche.",
   "send": "Senden",
   "your_email": "Ihre E-Mail",
   "record_pause": "Pause",
@@ -291,5 +288,17 @@
   "time_weeks": {
     "one": "vor 1 Woche",
     "other": "vor {} Wochen"
-  }
+  },
+  "nickname_hint": "Alle sehen ihn bei Ihren Beiträgen. Es muss nicht Ihr echter Name sein.",
+  "nickname_rules": "Verwenden Sie Buchstaben, Ziffern, Leerzeichen und . - _ '",
+  "nickname_taken": "Diesen Spitznamen hat schon jemand. Wählen Sie einen anderen.",
+  "nickname_refused": "Dieser Spitzname ist nicht möglich. Er darf nicht wie der Name der Betreiber aussehen und in einem Wort keine Alphabete mischen.",
+  "too_many_requests": "Das war zu oft hintereinander. Bitte versuchen Sie es später erneut.",
+  "too_many_pending": "Zu viele Ihrer Einträge warten auf Freigabe. Sie können weitere hinzufügen, sobald einige geprüft wurden.",
+  "forum_place_pending": "Ort wartet auf Freigabe",
+  "forum_place_hidden": "Die Details dieses Ortes sind nicht verfügbar. Möglicherweise warten sie auf Freigabe.",
+  "totp_title": "Bestätigung in zwei Schritten",
+  "totp_info": "Geben Sie den Code aus Ihrer Authenticator-App ein. Wenn Sie sie nicht mehr haben, schreiben Sie uns.",
+  "totp_code": "Code aus der App",
+  "code_sent_sign_up": "Wir haben einen Code an {email} gesendet. Kein Code? Prüfen Sie den Spam-Ordner. Vielleicht haben Sie auch schon ein Konto: Melden Sie sich an oder setzen Sie Ihr Passwort zurück."
 }

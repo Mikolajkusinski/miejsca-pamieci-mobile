@@ -27,7 +27,7 @@ enum ReplySort {
 class ForumRepository {
   static const pageSize = 20;
   static const maxTitle = 255;
-  static const maxContent = 5000;
+  static const maxContent = 10000;
   static const maxReply = 2000;
 
   final ApiClient _api;

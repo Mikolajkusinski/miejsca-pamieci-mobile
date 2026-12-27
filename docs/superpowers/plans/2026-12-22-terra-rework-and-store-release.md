@@ -69,7 +69,8 @@
 
 ## Stage 5: Store requirements (web repository and app)
 
-- [ ] API: delete own account (Cognito, forum content, photos in S3; approved objects anonymized).
+- [x] App follows the backend's security changes: limits, public nicknames, hidden places, two-step sign-in (web PRs #34-#43).
+- [x] API: delete own account (web PR #41). Entries stay, without an author.
 - [ ] Account deletion in the app and at a public web address (both stores).
 - [ ] Reporting content, blocking users, filtering objectionable text; reports in the admin panel.
 - [ ] Privacy policy and terms on the website, reviewed by a lawyer.

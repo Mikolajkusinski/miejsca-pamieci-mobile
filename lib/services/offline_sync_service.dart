@@ -40,9 +40,14 @@ class OfflineSyncService {
 
   Future<SyncReport> _sync(String owner, bool retryRejected) async {
     var succeeded = 0, waiting = 0, rejected = 0;
+    var stopped = false;
     for (final place in await _queue.load()) {
       if (!place.belongsTo(owner)) continue;
       if (place.error != null && !retryRejected) continue;
+      if (stopped) {
+        waiting++;
+        continue;
+      }
 
       var current = place.copyWith(error: () => null);
       try {
@@ -58,6 +63,8 @@ class OfflineSyncService {
           rejected++;
         } else {
           waiting++;
+          // The others would be refused too.
+          stopped = error.isLimit;
         }
       }
     }
@@ -109,12 +116,13 @@ class OfflineSyncService {
   }
 
   /// Sending the same request again can't succeed. Sign-in problems, timeouts
-  /// and rate limits can pass, so those are retried.
+  /// and limits can pass, so those are retried.
   static bool _isFinal(ApiException error) {
     final status = error.statusCode;
-    return status != null &&
+    return !error.isLimit &&
+        status != null &&
         status >= 400 &&
         status < 500 &&
-        !const {401, 403, 408, 429}.contains(status);
+        !const {401, 403, 408}.contains(status);
   }
 }

@@ -1,5 +1,5 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 
 /// Keeps a text within [max] units of its `length`, which is how the server
 /// counts. `maxLength` alone counts an emoji as one. What doesn't fit is taken
@@ -41,3 +41,15 @@ class LengthLimit extends TextInputFormatter {
     );
   }
 }
+
+/// Counter under a field with a [LengthLimit], counting the same way.
+InputCounterWidgetBuilder lengthCounter(TextEditingController controller) =>
+    (
+      context, {
+      required currentLength,
+      required isFocused,
+      required maxLength,
+    }) => Text(
+      '${controller.text.length} / $maxLength',
+      style: Theme.of(context).textTheme.bodySmall,
+    );

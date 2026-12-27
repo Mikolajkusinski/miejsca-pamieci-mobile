@@ -94,6 +94,9 @@ class _MapShellState extends State<MapShell> {
   Catalogs _catalogs = const Catalogs();
   MapFilters _filters = const MapFilters();
   MapSelection? _selection;
+
+  /// The selected trail in full, once its details are loaded.
+  ({int trail, List<LatLng> points})? _route;
   bool _loadFailed = false;
 
   late bool _welcome = widget.showWelcome;
@@ -437,7 +440,7 @@ class _MapShellState extends State<MapShell> {
   Polyline _polyline(ShortTrail trail, Color color, {required bool selected}) =>
       Polyline(
         polylineId: PolylineId('trail_${trail.id}'),
-        points: trail.coordinates,
+        points: _route?.trail == trail.id ? _route!.points : trail.coordinates,
         width: selected ? 7 : 4,
         color: color.withValues(alpha: selected ? 0.75 : 0.55),
         zIndex: selected ? 1 : 0,
@@ -469,6 +472,7 @@ class _MapShellState extends State<MapShell> {
     _searchController.clear();
     setState(() {
       _selection = selection;
+      _route = null;
       _menu = null;
     });
     _updateMarkers();
@@ -503,7 +507,10 @@ class _MapShellState extends State<MapShell> {
 
   void _clearSelection() {
     if (_selection == null) return;
-    setState(() => _selection = null);
+    setState(() {
+      _selection = null;
+      _route = null;
+    });
     _updateMarkers();
   }
 
@@ -889,6 +896,13 @@ class _MapShellState extends State<MapShell> {
                   selection: selection,
                   userPosition: _position,
                   onClose: _clearSelection,
+                  onRoute: (points) {
+                    if (selection case SelectedTrail(:final trail)) {
+                      setState(
+                        () => _route = (trail: trail.id, points: points),
+                      );
+                    }
+                  },
                   onForum: switch (selection) {
                     SelectedPlace(:final place) => () => _openForum(place.id),
                     SelectedTrail() => null,

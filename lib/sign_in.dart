@@ -12,6 +12,7 @@ import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/shared/busy_overlay.dart';
 import 'package:memo_places_mobile/toasts.dart';
+import 'package:memo_places_mobile/totp_page.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
 
@@ -61,6 +62,12 @@ class _SignInState extends State<SignIn> {
             sendCodeOnOpen: true,
           ),
         ),
+      );
+    } on TotpRequiredException {
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const TotpPage()),
       );
     } on ApiException catch (error) {
       showErrorToast(error.message);

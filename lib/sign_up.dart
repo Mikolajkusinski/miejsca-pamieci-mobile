@@ -10,6 +10,7 @@ import 'package:memo_places_mobile/internet_checker.dart';
 import 'package:memo_places_mobile/services/api_exception.dart';
 import 'package:memo_places_mobile/services/auth_service.dart';
 import 'package:memo_places_mobile/shared/busy_overlay.dart';
+import 'package:memo_places_mobile/shared/nickname.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
@@ -96,15 +97,18 @@ class _SignUpState extends State<SignUp> {
                     children: [
                       TextFormField(
                         controller: _usernameController,
-                        autofillHints: const [AutofillHints.newUsername],
+                        autofillHints: const [AutofillHints.nickname],
+                        maxLength: maxNickname,
+                        smartQuotesType: SmartQuotesType.disabled,
                         decoration: InputDecoration(
-                          labelText: LocaleKeys.enter_username.tr(),
+                          labelText: LocaleKeys.username.tr(),
+                          helperText: LocaleKeys.nickname_hint.tr(),
+                          helperMaxLines: 3,
+                          errorMaxLines: 3,
+                          counterText: '',
                           prefixIcon: const Icon(Icons.account_circle_outlined),
                         ),
-                        validator: (value) =>
-                            (value == null || value.trim().isEmpty)
-                            ? LocaleKeys.field_required.tr()
-                            : null,
+                        validator: validateNickname,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(

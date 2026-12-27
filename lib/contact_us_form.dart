@@ -5,6 +5,7 @@ import 'package:memo_places_mobile/services/contact_repository.dart';
 import 'package:memo_places_mobile/services/data_service.dart';
 import 'package:memo_places_mobile/shared/app_page.dart';
 import 'package:memo_places_mobile/shared/busy_overlay.dart';
+import 'package:memo_places_mobile/shared/length_limit.dart';
 import 'package:memo_places_mobile/toasts.dart';
 import 'package:memo_places_mobile/translations/locale_keys.g.dart';
 import 'package:provider/provider.dart';
@@ -22,7 +23,11 @@ class _ContactUsFormState extends State<ContactUsForm> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _messageController = TextEditingController();
 
-  static final _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+  /// Plain addresses only, as in the backend.
+  static final _emailRegex = RegExp(
+    r"^[\p{L}\p{N}._+'\-]+@(?:[\p{L}\p{N}\-]+\.)+[\p{L}\p{N}\-]{2,}$",
+    unicode: true,
+  );
 
   @override
   void initState() {
@@ -92,12 +97,17 @@ class _ContactUsFormState extends State<ContactUsForm> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
-              decoration: InputDecoration(labelText: LocaleKeys.your_email.tr()),
+              maxLength: 254,
+              decoration: InputDecoration(
+                labelText: LocaleKeys.your_email.tr(),
+                counterText: '',
+              ),
               validator: _validateEmail,
             ),
             TextFormField(
               controller: _titleController,
               maxLength: 64,
+              inputFormatters: const [LengthLimit(64)],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: LocaleKeys.title.tr(),
@@ -110,6 +120,8 @@ class _ContactUsFormState extends State<ContactUsForm> {
               minLines: 4,
               maxLines: 10,
               maxLength: 360,
+              inputFormatters: const [LengthLimit(360)],
+              buildCounter: lengthCounter(_messageController),
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: LocaleKeys.message.tr(),

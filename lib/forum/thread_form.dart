@@ -114,16 +114,7 @@ class _ThreadFormState extends State<ThreadForm> with ForumMember<ThreadForm> {
               maxLines: null,
               maxLength: ForumRepository.maxContent,
               inputFormatters: const [LengthLimit(ForumRepository.maxContent)],
-              buildCounter:
-                  (
-                    context, {
-                    required currentLength,
-                    required isFocused,
-                    required maxLength,
-                  }) => Text(
-                    '${_content.text.length} / $maxLength',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+              buildCounter: lengthCounter(_content),
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: LocaleKeys.thread_content.tr(),

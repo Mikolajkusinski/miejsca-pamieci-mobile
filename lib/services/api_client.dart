@@ -15,6 +15,10 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 class ApiClient {
   static const _timeout = Duration(seconds: 15);
 
+  /// A photo takes long on a weak connection, and the server processes one at a
+  /// time.
+  static const _uploadTimeout = Duration(seconds: 60);
+
   final AuthService _auth;
   final http.Client _inner;
   final Future<void> Function()? _onUnauthorized;
@@ -71,7 +75,7 @@ class ApiClient {
     }
 
     try {
-      final streamed = await _inner.send(request).timeout(_timeout);
+      final streamed = await _inner.send(request).timeout(_uploadTimeout);
       final response = await http.Response.fromStream(streamed);
       _recordBreadcrumb('POST', request.url, response.statusCode);
       return _handleResponse(response);
@@ -130,31 +134,40 @@ class ApiClient {
       throw ApiException(LocaleKeys.session_expired.tr(), 401);
     }
 
-    throw ApiException(_problemMessage(response), status);
+    final problem = _problem(response);
+    final type = problem?['type'];
+    // Limits anyone can run into, so said in the user's language.
+    final message = status == 429
+        ? LocaleKeys.too_many_requests.tr()
+        : type == ApiException.tooManyPending
+        ? LocaleKeys.too_many_pending.tr()
+        : _problemMessage(problem);
+    throw ApiException(message, status, type is String ? type : null);
+  }
+
+  Map<String, dynamic>? _problem(http.Response response) {
+    try {
+      final problem = jsonDecode(utf8.decode(response.bodyBytes));
+      return problem is Map<String, dynamic> ? problem : null;
+    } on FormatException {
+      return null;
+    }
   }
 
   /// RFC 7807 problem-details bodies carry the most specific message the
   /// backend has; fall back to a generic localized error otherwise.
-  String _problemMessage(http.Response response) {
-    try {
-      final problem = jsonDecode(utf8.decode(response.bodyBytes));
-      if (problem is Map<String, dynamic>) {
-        final errors = problem['errors'];
-        if (errors is Map<String, dynamic>) {
-          for (final value in errors.values) {
-            if (value is List && value.isNotEmpty) {
-              return value.first.toString();
-            }
-          }
-        }
-        final detail = problem['detail'] ?? problem['title'];
-        if (detail is String && detail.isNotEmpty) return detail;
-        final error = problem['error'];
-        if (error is String && error.isNotEmpty) return error;
+  String _problemMessage(Map<String, dynamic>? problem) {
+    if (problem == null) return LocaleKeys.alert_error.tr();
+    final errors = problem['errors'];
+    if (errors is Map<String, dynamic>) {
+      for (final value in errors.values) {
+        if (value is List && value.isNotEmpty) return value.first.toString();
       }
-    } on FormatException {
-      // Non-JSON error body — use the generic message.
     }
+    final detail = problem['detail'] ?? problem['title'];
+    if (detail is String && detail.isNotEmpty) return detail;
+    final error = problem['error'];
+    if (error is String && error.isNotEmpty) return error;
     return LocaleKeys.alert_error.tr();
   }
 }

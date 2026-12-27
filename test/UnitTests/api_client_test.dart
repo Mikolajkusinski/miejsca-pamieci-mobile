@@ -42,6 +42,37 @@ void main() {
       expect(seen!.headers['Authorization'], 'Bearer token-123');
     });
 
+    test('limits are told in the language of the user', () async {
+      Future<ApiException> refused(int status, String body) async {
+        final client = ApiClient(
+          StubAuthService('t'),
+          inner: MockClient((_) async => http.Response(body, status)),
+        );
+        try {
+          await client.post('/api/v1/places/', body: {});
+        } on ApiException catch (error) {
+          return error;
+        }
+        fail('not refused');
+      }
+
+      final often = await refused(429, '{"detail": "Too many requests."}');
+      expect(often.message, LocaleKeys.too_many_requests);
+      expect(often.isLimit, isTrue);
+
+      final pending = await refused(
+        409,
+        '{"type": "urn:memory-places:problem:too-many-pending",'
+        ' "detail": "You already have 20 entries"}',
+      );
+      expect(pending.message, LocaleKeys.too_many_pending);
+      expect(pending.isLimit, isTrue);
+
+      final other = await refused(409, '{"detail": "Changed meanwhile"}');
+      expect(other.message, 'Changed meanwhile');
+      expect(other.isLimit, isFalse);
+    });
+
     test('omits Authorization header when logged out', () async {
       http.Request? seen;
       final client = ApiClient(
